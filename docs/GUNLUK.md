@@ -13,6 +13,27 @@ Kayıt biçimi:
 - Sıradaki adım:
 ```
 
+## 2026-11-25, görev 03 (ikinci aşama pilot)
+
+- Yapılan:
+  - Kullanıcı son iki commit'i GitHub'a gönderdi ve ikinci aşama pilotu onayladı.
+  - `predict.py`: `--mode correct` ("yalnızca düzelt" talimatı; tahminler `<çalışma>__correct` klasörüne). `run_pilot.py`: `--modes`, `--zero-shot` (eğitimsiz koşu), `--append`. `summarize_pilot.py` tahmin koşusu türlerini ayırıyor. `configs/pilot2.yaml` (3.000 + 3.000 örnek). Not defterinde `CONFIG` ve `MODELS` yerine `RUNS` listesi.
+  - Yerelde duman testi geçti; Kaggle koşusu (sürüm 5) yaklaşık 2,8 saat sürdü ve hatasız bitti. Çıktılar indirildi, ERRANT-TR ile skorlandı, `raporlar/03_pilot.md` bölüm 10 yazıldı.
+- Ölçülen (ERRANT-TR `cs`, F0.5; yalnızca doğrulama setleri):
+  - Mecellem'in durma düzeltmesi çalışıyor: aynı 2.000 örnekte sınıra takılan çıktı 2.750'den 2'ye indi; `gecturk_dev_2k` 79,5, `oscar_dev` 74,2; bozuk çıktı %0,2 ve %5,4.
+  - 6.000 örnek, "düzelt ve etiketle": Mecellem `gecturk_dev_2k` 88,7 (86,9–90,3), `oscar_dev` 79,1; Kumru 80,2 (78,2–82,1) ve 77,1.
+  - 6.000 örnek, "yalnızca düzelt": Mecellem 83,1 ve 81,8; Kumru 72,6 ve 79,2. Hatasız OSCAR cümlelerinde değişiklik bu talimatla %41,2'den %22,4'e (Mecellem) ve %38,4'ten %28,8'e (Kumru) iniyor.
+  - Eğitimsiz: Kumru "yalnızca düzelt" ile 36,9 ve 44,5; baştaki `Cümle:` etiketi atılınca 61,6 ve 50,4. Mecellem 7,7 ve 21,5 (her çıktıda sınıra takılıyor). K21 (c) tetiklenmedi.
+  - İç analiz, 6.000 örnek: değiştirdiği hatalı cümlelerde liste yazma Mecellem %99,7, Kumru %75,2; liste duyarlılığı %72,2 ve %26,2.
+  - D2 tahmini: Mecellem yaklaşık 87 dakika, Kumru yaklaşık 49 dakika. Testler: 101 geçti. Haftalık Kaggle GPU kotasının yaklaşık 7 saati kullanıldı.
+- Karar ya da değişiklik:
+  - Karar değişmedi; Kapı B kapatılmadı. Kullanıcının notu: düzeltme listesi şimdilik kalsın; tek bir model tutarlı biçimde iyi sonuç verirse liste bırakılıp model yalnızca düzeltici olarak kullanılabilir.
+- Sorun ya da açık soru:
+  - Çıkarım talimatı sonucu değiştiriyor ve iki sette aynı talimat kazanmıyor (rapor bölüm 10.5). Kapı B'de seçilmeli: K9 aynen kalsın ve "düzelt ve etiketle" ile çıkarım yapılsın; çıkarım "yalnızca düzelt" ile yapılsın; ya da K9 değiştirilip talimat ile veri kaynağı arasındaki bağ koparılsın (ölçülmedi).
+  - Kanarya: listeden çıkarılsın mı, fp32 ile denensin mi? Karar kullanıcıda.
+  - Kullanıcının elle kontrolü ve M2 scorer hâlâ bekliyor.
+- Sıradaki adım: Kapı B. Kullanıcı ana modeli ve çıkarım talimatını seçer; `model.chosen`, `training.max_len` (512), örnekleme boyutları ve keşif fazının teknik listesi yapılandırmaya ve günlüğe işlenir. Sonra D1 ve D2 ana eğitimleri.
+
 ## 2026-11-24, görev 03 (adım 6–7: sekiz adayın pilotu)
 
 - Yapılan:

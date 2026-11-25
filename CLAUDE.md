@@ -60,4 +60,4 @@ tests/         pytest testleri
 
 ## Durum
 
-Güncel durum ve sıradaki adım için `docs/GUNLUK.md` dosyasının en üstündeki kayda bak. Görev 01'de yalnızca kullanıcının elle kontrolü kaldı; Kapı A geçildi (2026-11-23). Görev 03'te sekiz adayın pilotu yapıldı (`docs/raporlar/03_pilot.md`, 2026-11-24); öne çıkan iki aday Mecellem ve Kumru-2B. Kapı B henüz kapatılmadı; sıradaki iş ikinci aşama pilot ve ana model seçimi.
+Güncel durum ve sıradaki adım için `docs/GUNLUK.md` dosyasının en üstündeki kayda bak. Görev 01'de yalnızca kullanıcının elle kontrolü kaldı; Kapı A geçildi (2026-11-23). Görev 03'te sekiz adayın pilotu yapıldı (`docs/raporlar/03_pilot.md`, 2026-11-24); öne çıkan iki aday Mecellem ve Kumru-2B. İkinci aşama pilot yapıldı (aynı rapor, bölüm 10, 2026-11-25): 6.000 örnekle Mecellem önde, Mecellem'in durma düzeltmesi çalışıyor, K21 (c) tetiklenmedi. Kapı B henüz kapatılmadı; sıradaki iş ana modelin ve çıkarım talimatının seçimi.

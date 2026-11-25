@@ -111,3 +111,15 @@ GECTurk'ün yarısı hatasız cümledir. Alt kümede bu oran korunur. Hatasız �
 ### Grup boyutu ve bellek
 
 T4'te `max_len` 512 ve 4-bit yükleme ile grup boyutu 16 hiçbir adayda sığmadı (pilot, 2026-11-24). 2B'lik adaylar grup 4'te yaklaşık 12 GB kullanıyor. Grup boyutu elle sabitlenmez; `run_pilot.py` taşmada yarıya indirir, etkin grup 16 kalır.
+
+### Talimat veri kaynağına bağlanıyor (K9)
+
+Eğitimde GECTurk örnekleri hep "düzelt ve etiketle", OSCAR örnekleri hep "yalnızca düzelt" talimatıyla gelir. İkinci aşama pilotta (2026-11-25) aynı adaptör iki talimatla denendi: birinci talimat GECTurk tipi hatalarda, ikincisi organik metinde daha iyi (Mecellem, GECTurk duyarlılığı 80,1'e karşı 59,8). Model talimatı "hangi tür hatayı ara" işareti olarak öğreniyor gibi görünüyor. Çıkarım talimatını değiştirmek skoru değiştirir; talimat değerlendirme protokolünün parçasıdır. Ayrıntı: `raporlar/03_pilot.md`, bölüm 10.5.
+
+### Eğitimsiz modelin çıktısı biçime uymaz
+
+Eğitimsiz Kumru cevabın başına sık sık `Cümle:` yazar; skorlayıcı bunu eklenmiş kelime sayar ve F0.5 yarı yarıya düşer (GECTurk'te 36,9; etiket atılınca 61,6). Eğitimsiz bir modeli ölçerken ham skorla birlikte biçim temizliği yapılmış skor da raporlanmalı ve hangi temizliğin yapıldığı yazılmalı.
+
+### Uzun düzeltme listesi çıktı sınırına sığmaz
+
+Çok hatalı uzun cümlelerde (OSCAR) "düzelt ve etiketle" çıktısındaki liste 256 tokenlık sınırı aşabilir (Mecellem, 500 cümlede 22). Düzeltilmiş cümle listeden önce yazıldığı için skor etkilenmez; liste yarım kalır ve çıktı bozuk biçimli sayılabilir.
