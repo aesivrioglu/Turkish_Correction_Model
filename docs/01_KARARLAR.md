@@ -71,6 +71,8 @@ Yeni bedel: aktif çalışma tahmini 72 saatten 90–100 saate, GPU 10 saatten 2
 
 **2026-11-23 notu (kullanıcı onayıyla):** Mini eğitimden iki yerine sekiz aday geçer (`raporlar/03_model_adaylari.md`, bölüm 9): `vngrs/Kumru-2B`, `newmindai/Mecellem-Qwen3-1.7B-TR`, `Qwen/Qwen3-1.7B`, `utter-project/EuroLLM-1.7B-Instruct`, `asafaya/kanarya-2b`, `Qwen/Qwen3-0.6B`, `ytu-ce-cosmos/turkish-gpt2-large-750m-instruct-v0.1`, `ufakai/ufakzeka-1`. Ana deney yine tek modelle yapılır; pilot ayrıca boyut merdiveninin küçük basamaklarını seçer (K25). Yeni bedel: yaklaşık 1 yerine 3–3,5 GPU saati (tahmin).
 
+**2026-12-01 notu (kullanıcı kararı):** Ana model `newmindai/Mecellem-Qwen3-1.7B-TR` (`model.chosen`). Kapı B'nin kalan maddeleri (veri boyutu, `max_len`, teknik listesi) `raporlar/04_veri_kalitesi.md` içindeki veri önerisi karara bağlanınca kapanır.
+
 ### K8. Çıktı JSON değil, kısa satır biçimi
 
 - **Karar:** Düzeltilmiş cümle, `###` satırı, ardından her satırda `yanlış => doğru | KURAL`.
@@ -82,6 +84,8 @@ Yeni bedel: aktif çalışma tahmini 72 saatten 90–100 saate, GPU 10 saatten 2
 - **Karar:** GECTurk örnekleri "düzelt ve etiketle", OSCAR örnekleri "yalnızca düzelt" talimatıyla eğitilir. Çıkarımda "düzelt ve etiketle" kullanılır.
 - **Neden:** OSCAR verisinde kural etiketi yok. Hepsine `OTHER_SPELL` yazsaydık, OSCAR'daki de/da gibi hatalar da bu etiketi alır ve model etiketlemeyi yanlış öğrenirdi.
 - **Bedel:** Model iki görevi birlikte öğrenmek zorunda. GECTurk dışı hataların etiketi çıkarımda belirsiz kalabilir; bunlar demoda "genel yazım hatası" olarak gösterilir.
+
+**2026-12-01 notu (kullanıcı onayıyla):** Talimat ile veri kaynağı arasındaki bağın koparılması kısa bir koşuyla denenir: GECTurk kayıtlarının yarısı "düzelt ve etiketle", yarısı "yalnızca düzelt" alır (`mix.gecturk_label_ratio: 0.5`, `configs/pilot3_talimat.yaml`; seçim kimliğe göre sabittir). Neden: model talimatı "hangi tür hatayı ara" işareti sanıyor gibi görünüyor (`raporlar/03_pilot.md`, 10.5) ve D1 "yalnızca düzelt" talimatını hiç görmediği için o talimatla yapılacak D1–D2 kıyası adil olmazdı. Deneme tutarsa D1 ve D2 bu oranla eğitilir, skorlar "yalnızca düzelt" ile alınır; kural listesi "düzelt ve etiketle" ile istenebilir kalır. Tutmazsa K9'un ilk hali geçerlidir. Bedel: kural etiketli GECTurk örneği yarıya iner; nadir kurallar listede zayıflar.
 
 ### K10. Katmanlı örnekleme
 
@@ -240,3 +244,12 @@ Tarih: 2026-11-23 (kullanıcı kararı). Önerilen oran %50 idi; kullanıcı %25
 - **Neden:** OSCAR eğitim verisinde kaynağı ve hedefi aynı olan satır %0,08. Hatasız örnek eklenmezse D2'nin hatasız oranı %25'e düşer (D1'de %50) ve model doğru yazılmış organik metne dokunmamayı hiç görmez; hedef ise yanlış düzeltme yapmayan, iyi genellenen bir modeldir. %25 ile organik hata sinyalinin dörtte üçü korunur: OSCAR satırlarında ortalama 3,1 düzeltme var, 9.000 satır 27.835 düzeltme taşır. D2'nin hatasız oranı %25 yerine %37,5 olur.
 - **Bedel:** Organik hatalı satır 12.000'den 9.000'e iner; bu, OSCAR testi ve tweetlerde recall'u bir miktar düşürebilir. D1'in hatasız oranı %50, D2'ninki %37,5'tir; iki eğitim arasındaki farkın bir kısmı bu orandan gelebilir ve raporda sınırlılık olarak yazılır. OSCAR hedeflerinin nasıl üretildiği ve ne kadar temiz olduğu doğrulanmadı; hedefte kalmış bir hata "doğru" diye öğretilmiş olur (adım 7'deki elle kontrolde bakılacak). D2 artık "OSCAR'ın hatalı ve hatasız örnekleri eklendi" anlamına gelir. Oran test setlerine bakılarak ayarlanmaz; değiştirilecekse Kapı B'den önce ve doğrulama setleriyle.
 
+### K28. İkinci veri karışımı
+
+Tarih: 2026-12-01 (kullanıcı, önerilen karışımın hazırlanmasını onayladı). Ayrıntı: `raporlar/04_veri_kalitesi.md`.
+
+- **Karar:** Yeni eğitim dosyaları hazırlanır: GECTurk 24.000, süzülmüş GPT GEC 24.000, süzülmüş OSCAR 6.000, organik hatasız 6.000 (GPT GEC hedeflerinden). Yeni doğrulama seti GPT GEC'in validation dosyasından gelir (`gpt_dev` 500, `gpt_dev_clean` 250); `oscar_dev` geçmişle kıyas için kalır. D1 yalnızca GECTurk, D2 hepsi (K5'in mantığı aynı). Eski dosyalar ve sonuçlar silinmez.
+- **Neden:** OSCAR hedeflerinin %42–50'sinde hata izi var ve K27'nin "hatasız" örneklerinin çoğu hatalı. Kirli hedef modele yanlışı doğru diye öğretir; kirli doğrulama seti de yanlış karar verdirir.
+- **Etkilenen kararlar:** K5 (D2'nin içeriği), K6 (24.000 yerine 60.000 örnek), K10 (GECTurk 24.000), K16 (organik doğrulama seti), K25 (GPT GEC keşif maddesi olmaktan çıkar), K27 (hatasız örneğin kaynağı).
+- **Kapı B'de kesinleşecekler:** OSCAR'ın karışımda kalıp kalmayacağı, tur sayısı (öneri 2), `max_len` (öneri 512). Araştırma sorusu 2'deki "OSCAR GEC" ifadesi ve danışmana bildirim de o zaman güncellenir.
+- **Bedel:** Organik cümleler kısa (en uzun 15 kelime). GPT GEC hedefleri bir dil modelinin çıktısıdır: bazıları cümleyi yeniden yazıyor ve süzgeç hepsini yakalamıyor. D2'nin hatasız oranı %37,5'ten %30'a iner. İlk pilotların OSCAR skorlarıyla doğrudan kıyas yalnızca `oscar_dev` üzerinden yapılabilir.

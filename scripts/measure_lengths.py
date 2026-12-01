@@ -23,18 +23,9 @@ from pathlib import Path
 from typing import Any
 
 from trgec.config import load_config
-from trgec.convert import read_jsonl
-from trgec.examples import mix_records, render, stop_text, training_messages, use_plain_prompt
+from trgec.examples import render, stop_text, training_messages, use_plain_prompt
 from trgec.lengths import suggest_max_len, truncation_rate
-
-
-def load_training_records(config: dict) -> list[dict]:
-    """Yapılandırmadaki karışıma (mix) göre eğitim kayıtlarını okur: D1 yalnızca GECTurk, D2 ikisi."""
-    processed = Path(config["paths"]["processed"])
-    mix = config["mix"]
-    gecturk = read_jsonl(processed / "gecturk_train_12k.jsonl") if mix.get("gecturk") else []
-    oscar = read_jsonl(processed / "oscar_train_12k.jsonl") if mix.get("oscar") else []
-    return mix_records(gecturk, oscar, mix.get("limit_per_source"), seed=config["seed"])
+from trgec.mixture import load_training_records
 
 
 def quantile(sorted_values: list[int], q: float) -> int:
@@ -54,13 +45,13 @@ def describe(lengths: list[int], ceiling: int) -> dict[str, Any]:
     }
 
 
-def measure(model_id: str, records: list[dict], ceiling: int, plain_prompt_models: list[str] | None = None) -> dict[str, Any]:
+def measure(model_id: str, records: list[dict], ceiling: int, plain_prompt_models: list[str] | None = None, label_ratio: float = 1.0) -> dict[str, Any]:
     """Bir adayın tokenizer'ıyla bütün eğitim örneklerini ölçer."""
     from transformers import AutoTokenizer  # yalnızca burada gerekir
 
     tokenizer = AutoTokenizer.from_pretrained(model_id)
     use_plain_prompt(tokenizer, model_id, plain_prompt_models)
-    rendered = [render(tokenizer, training_messages(record)) for record in records]
+    rendered = [render(tokenizer, training_messages(record, label_ratio)) for record in records]
     special = rendered[0].add_special_tokens
     lengths = [len(ids) for ids in tokenizer([r.prompt + r.answer for r in rendered], add_special_tokens=special)["input_ids"]]
     answer_lengths = [len(ids) for ids in tokenizer([r.answer for r in rendered], add_special_tokens=False)["input_ids"]]
@@ -101,7 +92,7 @@ def main() -> None:
 
     results = []
     for model_id in models:
-        result = measure(model_id, records, ceiling, config["model"].get("plain_prompt"))
+        result = measure(model_id, records, ceiling, config["model"].get("plain_prompt"), config["mix"].get("gecturk_label_ratio", 1.0))
         results.append(result)
         stats = result["all"]
         print(

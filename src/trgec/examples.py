@@ -4,7 +4,8 @@ Bir kayıt (data/processed/*.jsonl satırı) üç adımda modele verilecek metne
 
 1. Mesajlar: talimat + cümle (kullanıcı) ve beklenen cevap (asistan).
    GECTurk kayıtları "düzelt ve etiketle", diğerleri "yalnızca düzelt"
-   talimatını alır (K9). Biçim trgec.formats içindedir (K8).
+   talimatını alır; mix.gecturk_label_ratio verilirse GECTurk kayıtlarının
+   yalnızca o kadarı etiketli olur (K9 notu). Biçim trgec.formats içindedir (K8).
 2. Metin: mesajlar modelin kendi sohbet şablonundan geçirilir. Şablonu olmayan
    modelde (ör. Kanarya) sabit ve basit bir şablon kullanılır.
 3. İstem ve cevap ayrımı: metin ikiye bölünür. Eğitimde kayıp yalnızca cevap
@@ -16,6 +17,7 @@ Bu modül torch ya da transformers içe aktarmaz; tokenizer dışarıdan verilir
 
 from __future__ import annotations
 
+import hashlib
 import random
 from dataclasses import dataclass
 from typing import Any, Sequence
@@ -44,9 +46,24 @@ class Rendered:
     add_special_tokens: bool
 
 
-def record_mode(record: dict[str, Any]) -> str:
-    """Kaydın eğitimde alacağı talimat: GECTurk etiketli, diğerleri etiketsiz (K9)."""
-    return MODE_LABEL if record["origin"] == ORIGIN_GECTURK else MODE_CORRECT
+def record_mode(record: dict[str, Any], label_ratio: float = 1.0) -> str:
+    """Kaydın eğitimde alacağı talimat (K9 ve 2026-12-01 notu).
+
+    Kural etiketi yalnızca GECTurk kayıtlarında vardır; diğerleri hep "yalnızca
+    düzelt" alır. label_ratio, GECTurk kayıtlarının ne kadarının "düzelt ve
+    etiketle" alacağıdır. 1.0 iken talimat veri kaynağını ele verir: model
+    "yalnızca düzelt" görünce GECTurk tipi hataları aramamayı öğrenir (pilotta
+    duyarlılık 20 puan düştü). 0.5 iken iki talimat da GECTurk cümlesi görür.
+
+    Seçim, kimliğin özetine (sha256) göre yapılır: rastgele sayı tutulmadığı için
+    bir kayıt D1'de, D2'de ve pilotta hep aynı talimatı alır.
+    """
+    if record["origin"] != ORIGIN_GECTURK:
+        return MODE_CORRECT
+    if label_ratio >= 1.0:
+        return MODE_LABEL
+    draw = int(hashlib.sha256(record["id"].encode("utf-8")).hexdigest()[:8], 16) / 2**32
+    return MODE_LABEL if draw < label_ratio else MODE_CORRECT
 
 
 def record_edits(record: dict[str, Any]) -> list[Edit]:
@@ -54,9 +71,9 @@ def record_edits(record: dict[str, Any]) -> list[Edit]:
     return [Edit(edit["source"], edit["target"], edit["rule"]) for edit in record.get("extra", {}).get("edits", [])]
 
 
-def training_messages(record: dict[str, Any]) -> list[dict[str, str]]:
+def training_messages(record: dict[str, Any], label_ratio: float = 1.0) -> list[dict[str, str]]:
     """Kayıttan eğitim örneği: kullanıcı mesajı ve beklenen asistan cevabı."""
-    return build_messages(record["source"], record_mode(record), corrected=record["target"], edits=record_edits(record))
+    return build_messages(record["source"], record_mode(record, label_ratio), corrected=record["target"], edits=record_edits(record))
 
 
 def inference_messages(sentence: str, mode: str = MODE_LABEL) -> list[dict[str, str]]:

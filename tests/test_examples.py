@@ -184,3 +184,17 @@ def test_use_plain_prompt_switches_listed_models_to_fallback_and_eos():
     assert examples.stop_text(listed) == "<eos>"
     # Listede olmayan model şablonunu korur.
     assert examples.stop_text(other) == "<end>"
+
+
+def test_label_ratio_splits_gecturk_between_instructions():
+    records = [{**GECTURK_RECORD, "id": f"gecturk-train-{i:06d}"} for i in range(2000)]
+    modes = [examples.record_mode(record, 0.5) for record in records]
+    assert 900 < modes.count(MODE_LABEL) < 1100
+    assert modes == [examples.record_mode(record, 0.5) for record in records]  # aynı kimlik hep aynı talimatı alır
+    assert {examples.record_mode(record, 1.0) for record in records} == {MODE_LABEL}
+    assert {examples.record_mode(record, 0.0) for record in records} == {MODE_CORRECT}
+    assert examples.record_mode(OSCAR_RECORD, 0.5) == MODE_CORRECT  # etiketi olmayan kaynak değişmez
+
+
+def test_gecturk_record_with_correct_instruction_has_no_edit_list():
+    assert examples.training_messages(GECTURK_RECORD, 0.0)[1]["content"] == "Dün sahada maç vardı."

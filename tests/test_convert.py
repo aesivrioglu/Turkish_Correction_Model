@@ -243,3 +243,18 @@ def test_convert_gecturk_without_target_applies_edits():
     # Üçüncü cümlede aynı düzenleme iki kez yazılmış: biri uygulanır, cümle işaretlenir.
     assert records[2]["target"] == "Herkes geldi ama o gelmedi de ben de gittim."
     assert records[2]["extra"]["overlap_resolved"] is True
+
+
+def test_gpt_record_normalizes_unicode_and_spaces():
+    record = convert.gpt_record(7, "3\tEllerinizi  birlestirin ", "3 Ellerinizi birlešti".replace("š", "s\u030c"), "train")
+    assert record["id"] == "gpt_gec-train-000007" and record["origin"] == "gpt_gec"
+    assert record["source"] == "3 Ellerinizi birlestirin"
+    assert record["target"] == "3 Ellerinizi birlešti"  # birleşen işaret tek karaktere çevrildi
+
+
+def test_clean_copy_uses_target_on_both_sides():
+    record = convert.gpt_record(7, "guzel", "Güzel", "train")
+    copy = convert.clean_copy(record)
+    assert copy["source"] == copy["target"] == "Güzel"
+    assert copy["id"].endswith("-c") and copy["extra"]["clean_from_target"]
+    assert record["source"] == "guzel"  # özgün kayıt değişmez

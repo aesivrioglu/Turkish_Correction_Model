@@ -1,0 +1,10 @@
+# D2, ikinci veri karışımı (rapor 04): D1'in GECTurk verisi + organik veri. Kapı B kapanana kadar taslaktır.
+inherits: base.yaml
+run_name: d2_v2
+mix:
+  gecturk_label_ratio: 0.5          # talimat denemesi tutmazsa 1.0 (K9 notu)
+  sources:
+    - {file: gecturk_train_24k}
+    - {file: gpt_train_24k}
+    - {file: oscar_train_6k}
+    - {file: organic_clean_6k}

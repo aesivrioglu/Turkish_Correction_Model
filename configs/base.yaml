@@ -16,6 +16,9 @@ data:
     hf_id_test: asimokby/Turkish-GEC-Evaluation      # 2.408 cümle, M2 (ERRANT-TR), MIT
     train_revision: 0f9026382aceafc4afc88170425c279379aeb880   # sabit sürüm (2024-05-08); train.csv 749 MB
     streaming: true                 # veri diske kaydedilmez; akış halinde okunur
+  gpt_gec:
+    hf_id: asimokby/Turkish-GPT-GEC                  # train.csv + val.csv, MIT (rapor 04); data/raw/gpt_gec
+    revision: 646e9c6649d119ecb916d3b1bd071c4d52b045d7   # sabit sürüm (2024-04-28)
   tweets:
     source: https://github.com/atubakoksal/annotated_tweets   # data.txt, 2.000 tweet, lisans yok (rapor 01)
 
@@ -32,6 +35,13 @@ sampling:
   oscar_clean_ratio: 0.25           # K27 (kullanıcı seçimi): OSCAR alt kümesinde hedef -> hedef hatasız örneklerin payı
   oscar_clean_pool: 7500            # hatasız örnek havuzu (akıştan bağımsız ikinci rastgele örnek)
   oscar_dev_clean_size: 250         # organik metinde aşırı düzeltmeyi doğrulamada ölçmek için
+  v2:                               # ikinci veri karışımı (rapor 04, kullanıcı onayı 2026-12-01)
+    gecturk_n: 24000
+    gpt_n: 24000                    # süzülmüş GPT GEC, hatalı çiftler
+    oscar_n: 6000                   # süzülmüş OSCAR, hatalı çiftler
+    clean_n: 6000                   # organik hatasız: kullanılmayan GPT GEC hedefleri
+    gpt_dev_n: 500
+    gpt_dev_clean_n: 250
 
 model:
   candidates:                       # K7 (2026-11-23 notu): sekiz aday; kimlik, parametre ve lisans doğrulandı (rapor 03a, bölüm 9)
@@ -45,7 +55,7 @@ model:
     - ufakai/ufakzeka-1             # 0,18B
   plain_prompt:                     # sohbet şablonu kullanılmayan adaylar: düz istem, cevap EOS ile biter
     - newmindai/Mecellem-Qwen3-1.7B-TR   # şablonun özel tokenları eğitilmemiş (rapor 03_pilot, bölüm 3.1)
-  chosen: null                      # Kapı B'de doldurulur, sonra değişmez
+  chosen: newmindai/Mecellem-Qwen3-1.7B-TR   # kullanıcı seçimi (2026-12-01, K7 notu); sonra değişmez
 
 baselines:
   oscar_mt5:                        # Kapı A: yayımlanmış skoru yeniden üretilecek model (Ersoy ve Yıldız 2024)

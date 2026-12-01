@@ -116,6 +116,10 @@ T4'te `max_len` 512 ve 4-bit yükleme ile grup boyutu 16 hiçbir adayda sığmad
 
 Eğitimde GECTurk örnekleri hep "düzelt ve etiketle", OSCAR örnekleri hep "yalnızca düzelt" talimatıyla gelir. İkinci aşama pilotta (2026-11-25) aynı adaptör iki talimatla denendi: birinci talimat GECTurk tipi hatalarda, ikincisi organik metinde daha iyi (Mecellem, GECTurk duyarlılığı 80,1'e karşı 59,8). Model talimatı "hangi tür hatayı ara" işareti olarak öğreniyor gibi görünüyor. Çıkarım talimatını değiştirmek skoru değiştirir; talimat değerlendirme protokolünün parçasıdır. Ayrıntı: `raporlar/03_pilot.md`, bölüm 10.5.
 
+### OSCAR'ın "hatasız" cümleleri hatasız değil
+
+`oscar_dev_clean` ve `oscar_train_12k` içindeki hatasız örnekler OSCAR hedeflerinden üretildi (K27); okunan 50 örneğin 35'inde hata var. Bu yüzden `oscar_dev_clean` üzerindeki değişiklik oranı "aşırı düzeltme" diye okunamaz: Mecellem'in 56 değişikliğinin yaklaşık 44'ü gerçek düzeltme. Ayrıntı: `raporlar/04_veri_kalitesi.md`. Genel ders: bir oranı yorumlamadan önce o oranı üreten satırları oku.
+
 ### Eğitimsiz modelin çıktısı biçime uymaz
 
 Eğitimsiz Kumru cevabın başına sık sık `Cümle:` yazar; skorlayıcı bunu eklenmiş kelime sayar ve F0.5 yarı yarıya düşer (GECTurk'te 36,9; etiket atılınca 61,6). Eğitimsiz bir modeli ölçerken ham skorla birlikte biçim temizliği yapılmış skor da raporlanmalı ve hangi temizliğin yapıldığı yazılmalı.

@@ -35,8 +35,10 @@ from pathlib import Path
 from typing import Any
 
 from trgec.config import adapter_run_name, load_config
-from trgec.convert import read_jsonl, write_jsonl
-from trgec.examples import IGNORE_INDEX, drop_over_length, encode, mix_records, pad_batch, render, stop_text, training_messages, use_plain_prompt
+from trgec.convert import write_jsonl
+from trgec.examples import IGNORE_INDEX, drop_over_length, encode, pad_batch, record_mode, render, stop_text, training_messages, use_plain_prompt
+from trgec.formats import MODE_LABEL
+from trgec.mixture import load_training_records
 from trgec.modeling import restore_tied_output_layer
 
 SMOKE_EXAMPLES = 8
@@ -44,23 +46,16 @@ SMOKE_STEPS = 2
 SMOKE_BATCH = 4
 
 
-def load_training_records(config: dict) -> list[dict]:
-    """Yapılandırmadaki karışıma (mix) göre eğitim kayıtlarını okur: D1 yalnızca GECTurk, D2 ikisi."""
-    processed = Path(config["paths"]["processed"])
-    mix = config["mix"]
-    gecturk = read_jsonl(processed / "gecturk_train_12k.jsonl") if mix.get("gecturk") else []
-    oscar = read_jsonl(processed / "oscar_train_12k.jsonl") if mix.get("oscar") else []
-    return mix_records(gecturk, oscar, mix.get("limit_per_source"), seed=config["seed"])
-
-
-def build_features(tokenizer: Any, records: list[dict], max_len: int) -> tuple[list[dict], dict[str, Any]]:
+def build_features(tokenizer: Any, records: list[dict], max_len: int, label_ratio: float = 1.0) -> tuple[list[dict], dict[str, Any]]:
     """Kayıtları token dizilerine çevirir; tavanı aşanları eler. (örnekler, özet) döndürür."""
-    features = encode(tokenizer, [render(tokenizer, training_messages(record)) for record in records])
+    features = encode(tokenizer, [render(tokenizer, training_messages(record, label_ratio)) for record in records])
     lengths = [feature["length"] for feature in features]
     kept, dropped = drop_over_length(features, lengths, max_len)
     answer_tokens = sum(sum(1 for label in feature["labels"] if label != IGNORE_INDEX) for feature in kept)
     stats = {
         "records": len(records),
+        "label_ratio": label_ratio,
+        "label_records": sum(1 for record in records if record_mode(record, label_ratio) == MODE_LABEL),
         "kept": len(kept),
         "dropped_over_max_len": len(dropped),
         "max_len": max_len,
@@ -195,7 +190,7 @@ def main() -> None:
     if smoke:
         records = records[:SMOKE_EXAMPLES]
         write_jsonl(records, out_dir / "smoke_records.jsonl")  # predict.py bu örneklerle denenebilsin
-    features, data_stats = build_features(tokenizer, records, max_len)
+    features, data_stats = build_features(tokenizer, records, max_len, config["mix"].get("gecturk_label_ratio", 1.0))
     pad_token_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
     stop = stop_text(tokenizer)
     print(f"{run_name}: {data_stats['kept']} örnek ({data_stats['dropped_over_max_len']} tanesi {max_len} tokenı aştığı için elendi)")

@@ -1,0 +1,12 @@
+# Veri denemesi (rapor 04, bölüm 6): pilot3 ile aynı GECTurk kayıtları ve aynı boyut; tek fark organik
+# yarının kaynağı. pilot3: OSCAR'ın ilk 3.000 kaydı (%25'i hatasız). Burada: süzülmüş GPT GEC 2.250 hatalı + 750 hatasız.
+inherits: base.yaml
+run_name: pilot4
+mix:
+  gecturk_label_ratio: 0.5
+  sources:
+    - {file: gecturk_train_12k, limit: 3000}
+    - {file: gpt_train_24k, limit: 2250}
+    - {file: organic_clean_6k, limit: 750}
+pilot:
+  eval_sets: [gecturk_dev_2k, gpt_dev, gpt_dev_clean, oscar_dev, oscar_dev_clean]   # yalnızca doğrulama setleri

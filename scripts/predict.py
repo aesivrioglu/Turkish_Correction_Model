@@ -78,7 +78,19 @@ def load_model(model_id: str, adapter_dir: Path | None, device: str, load_in_4bi
     return tokenizer, model
 
 
-def predict(records: list[dict], tokenizer, model, device: str, settings: dict[str, Any]) -> list[dict]:
+def inference_settings(config: dict[str, Any], mode: str, max_new_tokens: int | None = None, batch_size: int | None = None) -> dict[str, Any]:
+    """Çıkarım ayarları: talimat, çıktı sınırları, grup boyu ve emniyet kemeri eşiği (yapılandırmadan)."""
+    return {
+        "mode": mode,
+        "max_new_tokens": max_new_tokens or config["inference"]["max_new_tokens"],
+        "max_new_tokens_per_source_token": config["inference"]["max_new_tokens_per_source_token"],
+        "max_new_tokens_margin": config["inference"]["max_new_tokens_margin"],
+        "batch_size": batch_size or config["inference"]["batch_size"],
+        "max_change_ratio": config["guard"]["max_change_ratio"],
+    }
+
+
+def predict(records: list[dict], tokenizer, model, device: str, settings: dict[str, Any], progress: bool = True) -> list[dict]:
     """Kayıtların kaynak cümlelerini düzelttirir; kayıt sırasını koruyarak sonuçları döndürür."""
     import torch
 
@@ -145,7 +157,8 @@ def predict(records: list[dict], tokenizer, model, device: str, settings: dict[s
                 "output_tokens": len(produced),
             }
         done += len(batch)
-        print(f"  {done}/{len(records)} cümle, {time.time() - start:.0f} sn", flush=True)
+        if progress:
+            print(f"  {done}/{len(records)} cümle, {time.time() - start:.0f} sn", flush=True)
     return [row for row in rows if row is not None]
 
 
@@ -174,14 +187,7 @@ def main() -> None:
     if not model_id:
         raise SystemExit("Model belli değil: --adapter ya da --model ver.")
     device = ("cuda" if torch.cuda.is_available() else "cpu") if args.device == "auto" else args.device
-    settings = {
-        "mode": args.mode,
-        "max_new_tokens": args.max_new_tokens or config["inference"]["max_new_tokens"],
-        "max_new_tokens_per_source_token": config["inference"]["max_new_tokens_per_source_token"],
-        "max_new_tokens_margin": config["inference"]["max_new_tokens_margin"],
-        "batch_size": args.batch_size or config["inference"]["batch_size"],
-        "max_change_ratio": config["guard"]["max_change_ratio"],
-    }
+    settings = inference_settings(config, args.mode, args.max_new_tokens, args.batch_size)
 
     if args.testset:
         name, path = args.testset, Path(config["paths"]["processed"]) / f"{args.testset}.jsonl"

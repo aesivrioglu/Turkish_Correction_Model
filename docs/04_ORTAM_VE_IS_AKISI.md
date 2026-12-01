@@ -44,6 +44,19 @@ Kod yerelde Claude Code ile yazılır ve test edilir. Kaggle yalnızca GPU gerek
 
 Eğitim betiğinin 8 örnek ve 2 adımla, 4-bit nicemleme kapalı olarak CPU'da çalıştırılmasıdır. Amaç modeli eğitmek değil; veri yükleme, biçimlendirme, kayıp hesabı ve kaydetme adımlarının hatasız çalıştığını görmektir. 4-bit nicemleme CUDA ister, bu yüzden yerelde kapatılır.
 
+## Modeli yerelde denemek
+
+`scripts/correct.py` eğitilmiş bir adaptörü yerelde CPU'da çalıştırır. Cümleyi komut satırından, bir dosyadan ya da etkileşimli olarak alır; düzeltmeyi ve varsayılan talimatta düzeltme listesini ekrana yazar. Dosyaya bir şey yazmaz, skor hesaplamaz.
+
+```
+python scripts/correct.py --adapter outputs/adapters/pilot2__Mecellem-Qwen3-1.7B-TR "Bende geliyorum."
+python scripts/correct.py --adapter outputs/adapters/pilot2__Kumru-2B --mode correct    # etkileşimli
+```
+
+- Adaptör klasörü yerelde olmalı (`adapter_config.json`, `adapter_model.safetensors`, tokenizer dosyaları). Pilot zip'i ağırlıkları içermez; Kaggle çıktısından ayrıca indirilir.
+- Temel model ilk çalıştırmada Hugging Face'ten indirilir (Mecellem 3,8 GB, Kumru 4,4 GB) ve önbellekte kalır.
+- CPU'da temel model fp32 yüklenir (yaklaşık 8–10 GB bellek). Kaggle'da 4-bit yüklendiği için çıktı, skorlanan tahminlerden yer yer farklı olabilir. Skor için her zaman `predict.py` ve `evaluate.py` kullanılır.
+
 ## Gizli bilgiler
 
 - `HF_TOKEN` yerelde `.env` dosyasında, Kaggle'da Secrets altında durur.

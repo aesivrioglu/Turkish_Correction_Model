@@ -1,0 +1,7 @@
+# D1, ikinci veri karışımı (rapor 04): yalnızca GECTurk. Kapı B kapanana kadar taslaktır.
+inherits: base.yaml
+run_name: d1_v2
+mix:
+  gecturk_label_ratio: 0.5          # talimat denemesi tutmazsa 1.0 (K9 notu)
+  sources:
+    - {file: gecturk_train_24k}

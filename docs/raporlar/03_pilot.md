@@ -251,6 +251,8 @@ Mecellem'de 6.000 örneğin 2'si 512 token tavanını aştığı için elendi; K
 | Kumru, eğitimsiz, düzelt ve etiketle | 100,0 | 95,2 |
 | Mecellem, eğitimsiz, yalnızca düzelt | 0,0 | 96,0 |
 
+**2026-12-01 düzeltmesi:** Bu oranlar aşırı düzeltme diye okunmamalı. Mecellem'in "yalnızca düzelt" ile yaptığı 56 değişiklik tek tek okundu; yaklaşık 44'ü gerçek düzeltme, 6'sı yanlış, 6'sı bağlama bağlı (`04_veri_kalitesi.md`, bölüm 3; okumayı asistan yaptı, kullanıcı doğrulamadı).
+
 ### 10.3 Mecellem'in durma düzeltmesi çalışıyor
 
 Bölüm 3.1'deki ikinci sorun (model `<|im_end|>` üretemiyor) düz istemle çözüldü. Aynı 2.000 örnekte:

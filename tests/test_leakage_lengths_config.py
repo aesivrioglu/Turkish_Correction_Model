@@ -79,3 +79,17 @@ def test_prediction_run_names_keep_modes_and_zero_shot_apart():
     assert zero_shot_run_name("vngrs/Kumru-2B") == "zeroshot__Kumru-2B"
     assert zero_shot_run_name("ufakai/ufakzeka-1", smoke=True) == "smoke_zeroshot__ufakzeka-1"
     assert prediction_run_name(zero_shot_run_name("vngrs/Kumru-2B"), MODE_CORRECT) == "zeroshot__Kumru-2B__correct"
+
+
+def test_shared_run_catches_sentence_inside_longer_test_row():
+    from trgec.leakage import run_keys, split_by_shared_run
+
+    test_text = "Dün akşam evde oturup güzel bir film izledim. Sonra erkenden uyudum."
+    keys = run_keys([test_text])
+    inside = {"id": "a", "source": "evde oturup güzel bir film", "target": "x"}  # 5 kelime, tamamı test satırında
+    long_run = {"id": "b", "source": "x", "target": "Bence DÜN akşam, evde oturup güzel bir film izledim ve mutlu oldum"}
+    short = {"id": "c", "source": "güzel bir film", "target": "x"}  # 5 kelimeden kısa: taranmaz
+    other = {"id": "d", "source": "evde oturup güzel bir kitap okudum ben de", "target": "x"}
+    kept, leaked = split_by_shared_run([inside, long_run, short, other], keys)
+    assert [r["id"] for r in leaked] == ["a", "b"]
+    assert [r["id"] for r in kept] == ["c", "d"]

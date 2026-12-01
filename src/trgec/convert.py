@@ -2,7 +2,7 @@
 
 Ortak biçim (data/processed/<ad>.jsonl, satır başına bir örnek):
     {"id": str, "source": str, "target": str, "rules": [str, ...],
-     "origin": "gecturk" | "oscar" | "tweets", "split": str, "extra": {...}}
+     "origin": "gecturk" | "oscar" | "tweets" | "gpt_gec", "split": str, "extra": {...}}
 
 K24: source ve target doğal metindir. Tokenizasyon, küçük harfe çevirme ya da
 noktalama silme uygulanmaz; ölçüte özgü dönüşümler değerlendirme katmanında
@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
@@ -23,6 +24,7 @@ from trgec.text import squeeze_spaces
 ORIGIN_GECTURK = "gecturk"
 ORIGIN_OSCAR = "oscar"
 ORIGIN_TWEETS = "tweets"
+ORIGIN_GPT = "gpt_gec"
 
 TWEET_COLUMNS = ("raw", "preprocessed", "corrected", "annotated")
 TWEET_HEADER_START = "RAW DATA"
@@ -263,6 +265,22 @@ def oscar_clean_record(row_number: int, correction: str, split: str) -> dict[str
     record = make_record(row_number, ORIGIN_OSCAR, split, text, text, extra={"row": row_number, "clean_from_target": True})
     record["id"] += "-c"
     return record
+
+
+def gpt_record(row_number: int, sentence: str, correction: str, split: str) -> dict[str, Any]:
+    """GPT GEC satırını ortak biçime çevirir. Satır numarası dosyadaki sıradır (1'den başlar).
+
+    Yalnızca Unicode biçimi NFC'ye çevrilir ve boşluklar sadeleşir (kaynakta sekme
+    karakteri olan satırlar var); istem de boşlukları aynı biçimde sadeleştiriyor.
+    """
+    source, target = (squeeze_spaces(unicodedata.normalize("NFC", text)) for text in (sentence, correction))
+    return make_record(row_number, ORIGIN_GPT, split, source, target, extra={"row": row_number})
+
+
+def clean_copy(record: dict[str, Any]) -> dict[str, Any]:
+    """Bir kaydın hedefinden hatasız örnek üretir: hedef hem kaynak hem hedef olur (K27)."""
+    extra = {**record["extra"], "clean_from_target": True}
+    return {**record, "id": record["id"] + "-c", "source": record["target"], "rules": [], "extra": extra}
 
 
 def convert_tweets(text: str) -> list[dict[str, Any]]:

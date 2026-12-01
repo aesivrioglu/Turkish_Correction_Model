@@ -1,0 +1,11 @@
+# Talimat denemesi (K9 notu, 2026-12-01): pilot2 ile aynı 3.000 + 3.000 kayıt; tek fark GECTurk
+# kayıtlarının yarısının "yalnızca düzelt" talimatını alması. Karşılaştırma: pilot2__Mecellem.
+inherits: base.yaml
+run_name: pilot3
+mix:
+  gecturk: true
+  oscar: true
+  limit_per_source: 3000
+  gecturk_label_ratio: 0.5
+pilot:
+  eval_sets: [gecturk_dev_2k, gpt_dev, gpt_dev_clean, oscar_dev, oscar_dev_clean]   # yalnızca doğrulama setleri; test setlerine dokunulmaz

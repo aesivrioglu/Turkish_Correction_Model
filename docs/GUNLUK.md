@@ -13,6 +13,29 @@ Kayıt biçimi:
 - Sıradaki adım:
 ```
 
+## 2026-12-01, görev 03 (Kapı B hazırlığı: veri denetimi ve talimat denemesi)
+
+- Yapılan:
+  - Kullanıcı ana modeli seçti (Mecellem), talimat denemesini onayladı ve ağırlığın teste değil veriye ve eğitime verilmesini istedi.
+  - Kararlar baştan sona okundu. `trgec.quality` ve `scripts/audit_data.py` yazıldı: hedef cümlelerin temizliğini ölçer, test setlerini kabul etmez. `trgec.quality.rewrites` yeniden yazma gibi görünen değişiklikleri bulur.
+  - `trgec.examples.record_mode` artık `mix.gecturk_label_ratio` alıyor; `configs/pilot3_talimat.yaml` eklendi. Yerelde duman testi geçti.
+  - Rapor: `raporlar/04_veri_kalitesi.md`.
+- Ölçülen:
+  - Hedefte en az bir işaret: GECTurk %2–4, OSCAR %42–50 (kurallı denetim, gerçek oranın altında). Okunan 50 "hatasız" OSCAR cümlesinin 35'i hatalı.
+  - `oscar_dev_clean` üzerindeki 56 değişikliğin yaklaşık 44'ü gerçek düzeltme; %22–41'lik "aşırı düzeltme" yorumu geçersiz (rapor 03'e not düşüldü).
+  - GPT GEC (MIT, 79.164 satır), 600 satırlık örnek: hedefte işaret %14,7; süzgeçten geçen %79.
+  - 12 bin GECTurk kaydında 0,5 oranı: 6.054 etiketli, 5.946 yalnızca düzelt. Testler: 111 geçti (veri karışımından sonra 120).
+  - Kullanıcı veri karışımının hazırlanmasını onayladı. GPT GEC indirildi (17,2 MB), `sample_v2` ve `leakage_v2` adımları yazıldı. Süzgeçten geçen: GPT GEC train 60.806 / 79.164, OSCAR havuzu 7.185 / 13.499. Bağımsız taramada 0 çakışma. Mecellem ile 60.000 örnekte 512 tokenı 10 örnek aşıyor.
+  - Okuma (asistan): `gpt_train_24k` 40'ta yaklaşık 4 sorunlu, `oscar_train_6k` 25'te yaklaşık 10 (5'i yanlış düzeltme).
+  - Düzeltilen hata: `measure_lengths.py` içinde aynı gün eklenen tanımsız değişken.
+- Karar ya da değişiklik: K7 notu (ana model), K9 notu (talimat denemesi), K28 (ikinci veri karışımı). Yeni modül `trgec.mixture`; `configs/pilot4_veri.yaml`, `d1_v2.yaml`, `d2_v2.yaml`.
+- Sorun ya da açık soru:
+  - OSCAR karışımda kalsın mı? Süzülmüş hali bile bulunma ekini bağlaç gibi ayırıyor (rapor 04, 7.1).
+  - Commit ve gönderim yapılmadı; kullanıcı onayı bekleniyor. Kaggle veri setine yeni dosyalar eklenmedi.
+  - Kullanıcı `outputs/okuma_gpt_dev_100.csv` içindeki 100 cümleyi okuyacak.
+  - Kanarya, M2 scorer ve kullanıcının elle kontrolü hâlâ bekliyor.
+- Sıradaki adım: Commit ve gönderim onayı, Kaggle veri setinin güncellenmesi, talimat (`pilot3`) ve veri (`pilot4`) denemeleri; sonra Kapı B.
+
 ## 2026-11-25, görev 03 (ikinci aşama pilot)
 
 - Yapılan:
