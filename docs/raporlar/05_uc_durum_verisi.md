@@ -1,6 +1,6 @@
 # Rapor 05: Uç durum verisi ve ana karışım önerisi
 
-Tarih: 2026-12-02; uygulama 2026-12-03. Durum: kullanıcı onayladı ve uç durum denetimini asistana bıraktı; setler üretildi (bölüm 11), pilot5 hazır. Karar bağlamı: K29 (kural etiketi çıkarıldı), K30 (uç durum verisi ana karışıma girer). Görev dosyası: `gorevler/03b_uc_durum_verisi.md`.
+Tarih: 2026-12-02; uygulama 2026-12-03. Durum: kullanıcı onayladı ve uç durum denetimini asistana bıraktı; setler üretildi (bölüm 11), pilot5 yapıldı (bölüm 12); GECTurk örneklemesi kullanıcı onayıyla değişti ve veri yeniden üretildi (bölüm 13, 2026-12-04); pilot6 onay bekliyor. Karar bağlamı: K29 (kural etiketi çıkarıldı), K30 (uç durum verisi ana karışıma girer). Görev dosyası: `gorevler/03b_uc_durum_verisi.md`.
 
 Yalnızca eğitim kaynakları okundu (GECTurk train hedefleri, GPT GEC `train.csv` düzeltmeleri). Düzeltme işareti sayımında doğrulama setlerinin altın cümleleri de sayıldı. Test setlerine bakılmadı.
 
@@ -306,3 +306,139 @@ Son haliyle okunan örnekler:
 Asistanın gözüyle hepsi gerçekçi ve hedefleri TDK'ye uygun.
 
 **Açık kalan:** Kullanıcının `edge_dev`'in 540 cümlesini okuması (görev 03b, adım 4). Okunmadan önce bu setin skoru "doğrulanmamış altın" notuyla raporlanır.
+
+## 12. pilot5 sonuçları (2026-12-03)
+
+Kaggle `trgec-pilot` v7, T4. 6.000 örnek (GECTurk v3 2.400, uç durum 1.200, GPT GEC v3 1.800, organik hatasız 600), 1 epoch, yalnızca düzelt, Mecellem. İki kol: learning rate 2e-4 ve 1e-4; başka her şey aynı. Bellek yüzünden 4x4 grupla eğitildi (etkin 16), 375 adım, kol başına yaklaşık 13 dakika. Loss 0,33 → 0,04 (2e-4) ve 0,44 → 0,04 (1e-4). Her kol tek koşudur; farklı tohumla yinelenmedi. pilot3 ve pilot4 değerleri rapor 04, bölüm 8.1'den ("yalnızca düzelt").
+
+### 12.1 Skorlar (ERRANT-TR `cs`, P / R / F0.5; parantez içinde %95 güven aralığı)
+
+| Set | pilot3 | pilot4 | pilot5, 2e-4 | pilot5, 1e-4 |
+| --- | --- | --- | --- | --- |
+| `gecturk_dev_2k` | 92,6 / 79,5 / 89,7 (88,1–91,0) | 86,0 / 80,3 / 84,8 (82,9–86,5) | 82,7 / 81,3 / 82,4 (80,5–84,3) | 82,3 / 79,4 / 81,7 (79,6–83,6) |
+| `gecturk_dev_2k_tdk` | ölçülmedi | ölçülmedi | 83,5 / 80,4 / 82,8 (81,0–84,7) | 82,8 / 78,3 / 81,9 (79,8–83,7) |
+| `gpt_dev` | 88,4 / 68,5 / 83,5 (81,6–85,5) | 87,6 / 81,4 / 86,3 (84,5–88,1) | 86,5 / 82,0 / 85,5 (83,7–87,3) | 85,5 / 81,0 / 84,6 (82,8–86,6) |
+| `gpt_dev_tdk` | ölçülmedi | ölçülmedi | 86,7 / 82,0 / 85,7 (83,8–87,5) | 85,7 / 81,0 / 84,7 (82,9–86,7) |
+| `oscar_dev` | 82,9 / 73,8 / 80,9 (79,0–82,5) | 60,8 / 81,8 / 64,1 (61,4–66,6) | 59,4 / 81,3 / 62,8 (59,9–65,6) | 58,4 / 80,4 / 61,8 (59,0–64,6) |
+| `oscar_dev_tdk` | ölçülmedi | ölçülmedi | 59,8 / 81,2 / 63,1 (60,3–65,9) | 58,7 / 80,3 / 62,1 (59,3–64,8) |
+| `edge_dev` | ölçülmedi | ölçülmedi | 90,1 / 84,1 / 88,8 (85,9–91,6) | 88,5 / 82,6 / 87,2 (84,1–90,1) |
+
+Hatasız cümlede değiştirilen oran (pilot3 / pilot4 / pilot5 2e-4 / pilot5 1e-4): `gecturk_dev_2k` %2,6 / %4,2 / %5,8 / %4,9; `gpt_dev_clean` %5,2 / %8,0 / %8,8 / %10,4; `oscar_dev_clean` %26,8 / %60,4 / %62,4 / %65,2. `edge_dev`'in 150 dokunulmaz cümlesinde %2,0 ve %3,3.
+
+- **`edge_dev` altını kullanıcı tarafından doğrulanmadı;** skor bu notla okunmalı.
+- TDK kopyaları skoru yalnızca 0,1–0,4 puan değiştiriyor; normalleştirmenin (K31) doğrulama skorlarına bedeli küçük.
+- `oscar_dev`'in altını kirli (rapor 04); organik veriyle eğitilen her koşu orada düşük görünüyor. Karar için kullanılmadı.
+
+### 12.2 Learning rate
+
+2e-4, yedi setin hepsinde 0,7–1,6 F0.5 puan önde; aralıklar her yerde örtüşüyor. Hatasız cümledeki değişiklikte yön karışık. 1e-4'ü seçmek için bir kanıt yok: **learning rate 2e-4 kalır.**
+
+### 12.3 Uç durum seti, kategori başına (2e-4; `scripts/summarize_edge.py`)
+
+| Kategori | Tam doğru % | P | R | F0.5 | Dokunulmazda bozma % |
+| --- | --- | --- | --- | --- | --- |
+| alıntı kelime uyumu | 93,3 | 96,6 | 93,3 | 95,9 | 0 |
+| bitişik/ayrı | 76,7 | 82,4 | 93,3 | 84,3 | 0 |
+| büyük harf | 76,7 | 82,8 | 80,0 | 82,2 | 6,7 |
+| kesme eksik | 66,7 | 95,2 | 66,7 | 87,7 | 0 |
+| gereksiz kesme | 46,7 | 88,2 | 50,0 | 76,5 | 6,7 |
+| -ki eki | 63,3 | 80,8 | 70,0 | 78,4 | 6,7 |
+| kısaltma eki | 80,0 | 96,2 | 83,3 | 93,3 | 0 |
+| klavye | 83,3 | 89,7 | 86,7 | 89,0 | yok |
+| konuşma dili | 93,3 | 93,5 | 96,7 | 94,2 | yok |
+| sayı eki | 86,7 | 96,4 | 90,0 | 95,1 | 0 |
+| soru eki | 96,7 | 93,8 | 100,0 | 94,9 | 0 |
+| Türkçe karakter | 93,3 | 96,6 | 93,3 | 95,9 | yok |
+| sık yanlış | 86,7 | 90,0 | 90,0 | 90,0 | 0 |
+
+Her kategoride 30 hatalı ve (üç geniş kategori dışında) 15 dokunulmaz cümle var; tek bir cümle 3,3 puan eder.
+
+- **Gereksiz kesme:** yanlış 16 cümlenin 8'i kurum adı (`Bakanlığı'nın`, `Lisesi'nin`, `Bankası'nın`): model kesmeyi kaldırmıyor. Eğitimdeki GECTurk ve GPT GEC kaynaklarının çoğunda bu biçim düzeltilmeden geçiyor; 6.000 örnekte uç durum verisi bunu yenemedi.
+- **-ki eki:** `arasında ki`, `altında ki`, `yaşta ki` olduğu gibi bırakılıyor. Bağlaç olan "ki" de ayrı yazıldığı için model temkinli.
+- **Kesme eksik:** `İsraile`, `Hopada`, `Semihi` kaçırılıyor.
+
+### 12.4 GECTurk neden düştü?
+
+- **Çoğu organik veriden:** pilot3'ten pilot4'e (aynı GECTurk, OSCAR yerine GPT GEC) 89,7 → 84,8. pilot4'ten pilot5'e 84,8 → 82,4; aralıklar örtüşüyor.
+- **Kural başına tam doğru cümle, pilot3 → pilot5:** nadir kurallar belirgin arttı (`rule_10` %24 → %64, `rule_24` %18 → %41, `rule_4` %43 → %75, `rule_21` %14 → %57, `rule_22` %61 → %78). de/da kuralları düştü (`rule_1` %56 → %43, `rule_5` %76 → %69, `rule_6` %71 → %68). Hatasız cümle %97,4 → %94,2.
+- **Örneklemenin payı:** v3, de/da'yı üst sınırla değil, sıralamayla kesiyor. Kota en nadir kuraldan başlayarak doluyor; sık kurallar sona kalıyor. Üst sınır hiç olmasa bile `rule_1` 1.102'de kalıyor (v2'de 2.014).
+
+Seçenekler (24.000'lik alt kümede kural başına hatalı cümle; yineleme ve sızıntı süzgecinden önceki yaklaşık sayım):
+
+| Seçenek | rule_1 | rule_5 | rule_6 | rule_12 | rule_11 | rule_22 | rule_10 | rule_24 | rule_4 | rule_3 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| v2 (alt sınır 50, gerisi rastgele) | 2.014 | 1.808 | 5.293 | 2.019 | 908 | 659 | 95 | 193 | 123 | 52 |
+| v3 şimdiki (nadir önce, üst 2.500) | 1.053 | 916 | 2.500 | 1.183 | 2.229 | 2.055 | 266 | 583 | 330 | 66 |
+| Önerilen: alt 500, üst 3.500 | 2.102 | 1.733 | 3.500 | 2.001 | 1.031 | 757 | 266 | 531 | 330 | 66 |
+
+Önerilen seçenekte önce her kurala 500 cümleye kadar yer açılır (nadir önce), kalan kota rastgele dolar ve hiçbir kural 3.500'ü geçmez. Nadir kuralların bütün örnekleri korunur, de/da v2 düzeyine döner. Bedeli: v3'te 2.000'i aşan `rule_11`, `rule_22`, `rule_23` yaklaşık 750–1.050'ye iner.
+
+**Görülen anlam değişiklikleri:** Model çıktısında az ama ciddi anlam değişiklikleri görüldü: `Olması gereken → Olmaması gereken`, `Bilmeceyi → Bilmecesi`, `Dekonomi → Dekonominin`. Tam eğitimde izlenecek.
+
+### 12.5 TDK denetimi, ikinci bakış
+
+Uç durum hatalarını okurken bazı altınlar şüpheli göründü. TDK "Kesme İşareti" sayfası yeniden okundu (2026-12-03):
+
+- Belli bir kanun kastedildiğinde büyük harfle yazılan sözlere gelen ek kesmeyle ayrılır. Bu yüzden `Anayasa'nın` doğru.
+- Kişi adından sonra gelen unvana gelen ek de kesmeyle ayrılır (kılavuzun örneği: `Türk Dil Kurumu Başkanı'na`). Bu yüzden `Dışişleri Bakanı'nın` ve `Belediye Başkanı'na` doğru.
+- **Şüpheli kalan:** önünde kişi adı olmayan `Başbakan'ın` (eğitimde 21, `edge_dev`'de 2 cümle) ve kurul adı olduğu için kesmesiz yazılması gereken `Kongre'de` (`edge_dev`'de 1 cümle). Kullanıcı okumasında karar verilecek.
+
+### 12.6 Sonuç ve açık karar
+
+- learning rate 2e-4 kalır.
+- GECTurk örneklemesi için öneri: alt 500, üst 3.500 (12.4). Kullanıcı 2026-12-04'te onayladı; uygulama bölüm 13'te.
+- Örnekleme değişirse taşıyıcı havuzu (kullanılmayan GECTurk cümleleri) ve dolayısıyla `edge_dev` değişir. Bu yüzden kullanıcı okumayı yeni setle yapmalı.
+
+## 13. GECTurk örneklemesi: alt sınır (2026-12-04)
+
+Kullanıcı 12.4'teki öneriyi onayladı (K10, 2026-12-04 notu).
+
+### 13.1 Ne değişti?
+
+`sampling.capped_sample` artık üç aşamada seçiyor:
+
+1. **Alt sınır:** Hatalı cümleler en nadir kurallarına göre sıralanır. Bir cümle, kurallarından biri henüz 500'e ulaşmamışsa ve hiçbiri 3.500'e ulaşmamışsa alınır.
+2. **Rastgele doldurma:** Kalan kota rastgele sırayla dolar; üst sınır burada da geçerli.
+3. **Tamamlama:** Kota yine dolmazsa sınır aşılarak tamamlanır. 24.000'lik alt kümede bu aşamaya gerek kalmadı.
+
+Alt sınır verilmezse fonksiyon pilot5'teki alt kümeyi birebir üretir; bu, gerçek havuzda denendi. Böylece pilot5'in verisi yeniden üretilebilir kalır.
+
+### 13.2 Kural dağılımı (24.000'lik alt küme, kural başına hatalı cümle; yineleme ve sızıntı süzgecinden sonra)
+
+| Kural | v2 (pilot4) | v3 (pilot5) | v3 (pilot6) |
+| --- | --- | --- | --- |
+| `rule_1` (de/da bitişik) | 2.094 | 1.056 | 2.068 |
+| `rule_5` | 1.769 | 906 | 1.862 |
+| `rule_6` | 5.429 | 2.500 | 3.500 |
+| `rule_12` | 1.961 | 1.197 | 1.984 |
+| `rule_20` | 1.221 | 687 | 1.336 |
+| `rule_11` | 904 | 2.234 | 1.017 |
+| `rule_22` | 610 | 2.057 | 768 |
+| `rule_23` | 516 | 1.824 | 595 |
+| `rule_7` | 343 | 1.249 | 613 |
+| `rule_13` | 294 | 1.086 | 670 |
+| `rule_8` | 278 | 976 | 689 |
+| `rule_24` | 197 | 583 | 533 |
+| `rule_4` | 111 | 330 | 330 |
+| `rule_10` | 110 | 265 | 265 |
+| `rule_3` | 52 | 66 | 66 |
+| `rule_21` | 38 | 38 | 38 |
+
+500'ün altında kalan bütün kurallar (`rule_2`, `rule_3`, `rule_4`, `rule_9`, `rule_10`, `rule_15`–`rule_19`, `rule_21`, `rule_25`) havuzdaki örneklerinin hepsiyle girdi; pilot5 ile aynı sayılar. Yeni dağılımda `rule_6` dışında her kural v2'deki sayısını koruyor ya da artırıyor. `rule_1` yalnızca çok az geride (2.094 → 2.068). Hatasız oran değişmedi (%49,1).
+
+### 13.3 Uç durum setleri
+
+- Taşıyıcı havuzu, seçilmeyen GECTurk cümlelerinden oluşuyor; bu yüzden değişti. Taşıyıcı sayısı 60.706'dan 60.536'ya, üretim payı 51.268'e, doğrulama yedeği 9.268'e indi. Kategori kotaları aynen doldu: 9.000 hatalı ve 2.998 dokunulmaz.
+- Yeni `edge_dev`'in 540 cümlesinden yalnızca 74'ü pilot5'teki setle ortak. Okuma yeni setle yapılmalı: `outputs/okuma_edge_dev.csv`. Yeri bulunamayan dokunulmaz cümle kalmadı.
+- **Sızıntı düzeltmesi:** Sızıntı taraması v3, eğitimdeki bir dokunulmaz cümlenin `edge_dev`'deki bir cümleyle 8 kelimelik ortak dizi paylaştığını buldu. İkisi de aynı haberden; Mehdi Eker'in toprak reformuyla ilgili sözlerini aktarıyorlar. Taşıyıcılar tekilleştirilse de GECTurk'te aynı metinden gelen yakın cümleler bulunuyor. `_build_edge_sets` artık doğrulama setini önce kuruyor (kendi tohumuyla, aynı sonuç), ardından onunla ortak dizi paylaşan üretim taşıyıcılarını atıyor. Bu kez yalnızca bir taşıyıcı atıldı. Tarama temiz.
+- GPT GEC ve organik hatasız dosyalar değişmedi; `--step edge_v3` bu adımları yeniden koşmuyor.
+
+### 13.4 Sıradaki: pilot6
+
+`configs/pilot6.yaml`: pilot5 ile aynı ayarlar ve oranlar (6.000 örnek, learning rate 2e-4, tek kol), yalnızca veri yeni. Bakılacaklar:
+
+- **de/da kuralları:** `gecturk_dev_2k`'de `rule_1`, `rule_5` ve `rule_6` pilot5'e göre geri geliyor mu?
+- **Nadir kurallar:** `rule_10`, `rule_21` ve `rule_24`'teki kazanç korunuyor mu?
+- **Hatasız cümle:** Değişiklik oranı düşüyor mu?
+
+`edge_dev` skoru pilot5 ile doğrudan kıyaslanamaz, çünkü set değişti.

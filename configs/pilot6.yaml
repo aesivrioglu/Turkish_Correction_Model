@@ -1,0 +1,7 @@
+# pilot5 ile aynı ayarlar ve oranlar; tek fark veri: GECTurk alt kümesi alt 500 / üst 3.500 sınırıyla
+# yeniden seçildi (K10, 2026-12-04 notu; rapor 05, 12.4). Taşıyıcı havuzu değiştiği için uç durum
+# eğitim ve doğrulama setleri de yeni. learning rate 2e-4 (pilot5'te seçildi).
+# Bakılacak: gecturk_dev_2k'de de/da kuralları (rule_1, rule_5, rule_6) pilot5'e göre geri geliyor mu,
+# nadir kuralların kazancı korunuyor mu.
+inherits: pilot5.yaml
+run_name: pilot6

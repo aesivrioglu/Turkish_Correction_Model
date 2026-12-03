@@ -50,7 +50,7 @@ from trgec.convert import (
     read_jsonl,
     write_jsonl,
 )
-from trgec.edgecases import FINDERS, INSTITUTION_HEADS, LANGUAGES, Context, corrupt, features, split_token, tdk_normalize
+from trgec.edgecases import FINDERS, Context, collect_proper_stems, corrupt, features, tdk_normalize
 from trgec.leakage import dedupe_records, match_keys, run_keys, split_by_overlap, split_by_shared_run
 from trgec.quality import edit_profile, is_good_clean, is_good_pair, zemberek_word_checker
 from trgec.sampling import Reservoir, capped_sample, mix_with_clean, rule_counts, stratified_sample
@@ -572,22 +572,6 @@ def _normalized(record: dict) -> dict:
     return {**record, "target": text, "rules": list(record["rules"]) + ["tdk_normalize"], "extra": extra}
 
 
-def _proper_stems(texts: list[str], min_count: int = 3) -> frozenset[str]:
-    """Havuzda kesmeyle ek almış (yani özel ad olduğu belli) sözcük gövdeleri: 'Ankara', 'Türk'."""
-    counts: Counter = Counter()
-    for text in texts:
-        for token in text.split():
-            core = split_token(token)[1]
-            for apostrophe in "'’":
-                if apostrophe in core:
-                    stem = core.split(apostrophe, 1)[0]
-                    if len(stem) > 1 and stem[0].isupper() and stem[1:].islower():
-                        counts[stem] += 1
-                    break
-    excluded = set(LANGUAGES) | set(INSTITUTION_HEADS)
-    return frozenset(stem for stem, n in counts.items() if n >= min_count and stem not in excluded)
-
-
 def _edge_record(name: str, number: int, carrier: dict, draft, split: str) -> dict:
     return {
         "id": f"{name}-{number:05d}",
@@ -622,12 +606,50 @@ def _build_edge_sets(carriers: list[dict], reserve: list[dict], ctx: Context, v3
     Her taşıyıcı en çok bir kez kullanılır. Kategoriler nadirden sığa doğru doldurulur
     (taşıyıcısı az olan önce seçer). Bir cümleye olasılıkla ikinci ve üçüncü hata eklenir;
     ek hatalar başka kategorilerdendir ve kotadan sayılmaz.
+
+    Doğrulama seti önce kurulur (kendi tohumuyla, yalnızca yedek taşıyıcılardan). Sonra onunla
+    8 kelimelik ortak dizi paylaşan üretim taşıyıcıları atılır: GECTurk'te aynı haberden gelen
+    yakın cümleler var, eğitim ve doğrulamaya ayrı ayrı düşebiliyorlar (sızıntı taraması v3).
     """
+    categories = list(FINDERS)
+    narrow = [c for c in categories if c not in BROAD_CATEGORIES]
+    # 1. Doğrulama seti: ayrılmış taşıyıcılardan, kategori başına tek hatalı ve dokunulmaz örnekler.
+    rng = random.Random(seed + 1)
+    rng.shuffle(reserve)
+    reserve_features = {c["id"]: set(features(c["text"], ctx, narrow)) | set(BROAD_CATEGORIES) for c in reserve}
+    dev: list[dict] = []
+    used_dev: set[str] = set()
+    for category in sorted(categories, key=lambda c: sum(1 for c2 in reserve if c in reserve_features[c2["id"]])):
+        made = 0
+        for carrier in reserve:
+            if made >= v3["edge_dev_errors_per_category"]:
+                break
+            if carrier["id"] in used_dev or category not in reserve_features[carrier["id"]]:
+                continue
+            draft = corrupt(carrier["text"], [category], ctx, rng)
+            if draft is not None:
+                used_dev.add(carrier["id"])
+                dev.append(_edge_record("edge_dev", len(dev) + 1, carrier, draft, "dev"))
+                made += 1
+        if category in BROAD_CATEGORIES:
+            continue
+        made = 0
+        for carrier in reserve:
+            if made >= v3["edge_dev_contrast_per_category"]:
+                break
+            if carrier["id"] not in used_dev and category in reserve_features[carrier["id"]]:
+                used_dev.add(carrier["id"])
+                dev.append(_contrast_record("edge_dev", len(dev) + 1, carrier, category, "dev"))
+                made += 1
+
+    dev_runs = run_keys([r["source"] for r in dev] + [r["target"] for r in dev])
+    carriers, near = split_by_shared_run(carriers, dev_runs, fields=("text",))
+    stats["doğrulamayla_ortak_dizi"] = len(near)
+
+    # 2. Eğitim seti
     rng = random.Random(seed)
     quotas: dict[str, int] = dict(v3["edge_quotas"])
-    categories = list(FINDERS)
     weights = [quotas.get(c, 1) for c in categories]
-    narrow = [c for c in categories if c not in BROAD_CATEGORIES]
     rng.shuffle(carriers)
 
     # Hangi taşıyıcı hangi kategoriye uygun: bir kez hesaplanır. Geniş kategoriler (klavye, Türkçe karakter,
@@ -681,45 +703,17 @@ def _build_edge_sets(carriers: list[dict], reserve: list[dict], ctx: Context, v3
         stats.setdefault("dokunulmaz_kategori", {})[category] = made
     train = errors + contrast
     rng.shuffle(train)
-
-    # Doğrulama seti: ayrılmış taşıyıcılardan, kategori başına tek hatalı ve dokunulmaz örnekler.
-    rng = random.Random(seed + 1)
-    rng.shuffle(reserve)
-    reserve_features = {c["id"]: set(features(c["text"], ctx, narrow)) | set(BROAD_CATEGORIES) for c in reserve}
-    dev: list[dict] = []
-    used_dev: set[str] = set()
-    for category in sorted(categories, key=lambda c: sum(1 for c2 in reserve if c in reserve_features[c2["id"]])):
-        made = 0
-        for carrier in reserve:
-            if made >= v3["edge_dev_errors_per_category"]:
-                break
-            if carrier["id"] in used_dev or category not in reserve_features[carrier["id"]]:
-                continue
-            draft = corrupt(carrier["text"], [category], ctx, rng)
-            if draft is not None:
-                used_dev.add(carrier["id"])
-                dev.append(_edge_record("edge_dev", len(dev) + 1, carrier, draft, "dev"))
-                made += 1
-        if category in BROAD_CATEGORIES:
-            continue
-        made = 0
-        for carrier in reserve:
-            if made >= v3["edge_dev_contrast_per_category"]:
-                break
-            if carrier["id"] not in used_dev and category in reserve_features[carrier["id"]]:
-                used_dev.add(carrier["id"])
-                dev.append(_contrast_record("edge_dev", len(dev) + 1, carrier, category, "dev"))
-                made += 1
     return train, dev
 
 
 def sample_v3(config: dict, edge_only: bool = False) -> None:
     """Üçüncü veri karışımı (K29, K30, rapor 05). Eski dosyalara dokunmaz.
 
-    edge_only: yalnızca 1. ve 2. adım (GECTurk aynı tohumla aynı çıkar); GPT GEC'in yavaş süzgeci
-    yeniden koşmaz. Uç durum kuralları değişince kullanılır (--step edge_v3).
+    edge_only: yalnızca 1. ve 2. adım; GPT GEC'in yavaş süzgeci yeniden koşmaz (3. adım GECTurk
+    alt kümesine bağlı değildir). Uç durum kuralları ya da GECTurk örneklemesi değişince kullanılır
+    (--step edge_v3).
 
-    1. GECTurk: kural başına üst sınırla yeniden seçilir (etiket kalktı), hedefler TDK'ye göre normalleştirilir.
+    1. GECTurk: kural başına alt ve üst sınırla yeniden seçilir (etiket kalktı; K10), hedefler TDK'ye göre normalleştirilir.
     2. Uç durum: seçilmeyen GECTurk hedefleri taşıyıcıdır. Normalleştirilir, kalite süzgecinden geçer;
        %15'i doğrulama setine ayrılır, kalanından hatalı ve dokunulmaz eğitim örnekleri üretilir.
     3. GPT GEC: ikinci karışımın süzgeçlerine ek olarak sözcük düzeyinde yeniden yazma süzgeci ve
@@ -747,7 +741,9 @@ def sample_v3(config: dict, edge_only: bool = False) -> None:
     pool, info["yineleme"] = dedupe_records(pool)
     pool = _drop_leaks(pool, config, against, info)
     info["havuz"] = len(pool)
-    subset = capped_sample(pool, v3["gecturk_n"], cfg["clean_ratio"], v3["gecturk_max_per_rule"], seed=seed)
+    subset = capped_sample(
+        pool, v3["gecturk_n"], cfg["clean_ratio"], v3["gecturk_max_per_rule"], seed=seed, min_per_rule=v3["gecturk_min_per_rule"]
+    )
     chosen = rule_counts(subset)
     subset = [_normalized(r) for r in subset]
     info["normalleştirilen"] = sum(1 for r in subset if "tdk_normalize" in r["rules"])
@@ -770,7 +766,7 @@ def sample_v3(config: dict, edge_only: bool = False) -> None:
         seen.add(key)
         carriers.append({"id": record["id"], "text": text})
     info["taşıyıcı"] = len(carriers)
-    ctx = Context(is_word=is_word, proper_stems=_proper_stems([r["target"] for r in pool]))
+    ctx = Context(is_word=is_word, proper_stems=collect_proper_stems([r["target"] for r in pool]))
     info["özel_ad_gövdesi"] = len(ctx.proper_stems)
     reserve_cut = v3["edge_reserve_percent"]
     reserve = [c for c in carriers if int(hashlib.sha256(c["id"].encode()).hexdigest()[:8], 16) % 100 < reserve_cut]

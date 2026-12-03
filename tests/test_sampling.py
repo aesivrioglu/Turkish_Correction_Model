@@ -125,3 +125,48 @@ def test_capped_sample_limits_frequent_rules_and_keeps_rare_ones():
     assert sum(1 for ex in subset if not ex["rules"]) == 30
     # Aynı tohum aynı sonucu verir.
     assert [ex["id"] for ex in subset] == [ex["id"] for ex in capped_sample(examples, 60, 0.5, 12, seed=1)]
+
+
+def _rule_pool():
+    return (
+        [{"id": f"a{i}", "rules": ["sik"]} for i in range(100)]
+        + [{"id": f"b{i}", "rules": ["nadir"]} for i in range(5)]
+        + [{"id": f"c{i}", "rules": ["orta"]} for i in range(30)]
+        + [{"id": f"d{i}", "rules": []} for i in range(100)]
+    )
+
+
+def test_capped_sample_floor_keeps_frequent_rule_from_starving():
+    from trgec.sampling import capped_sample, rule_counts
+
+    # Alt sınır yokken kota nadir-önce dolar; en sık kural sona kalır ve hiç örnek alamaz (pilot5'teki de/da düşüşü).
+    old = rule_counts(capped_sample(_rule_pool(), 60, 0.5, max_per_rule=25, seed=1))
+    assert (old["nadir"], old["orta"], old["sik"]) == (5, 25, 0)
+
+    subset = capped_sample(_rule_pool(), 60, 0.5, max_per_rule=25, seed=1, min_per_rule=10)
+    counts = rule_counts(subset)
+    assert len(subset) == 60 and sum(1 for ex in subset if not ex["rules"]) == 30
+    assert counts["nadir"] == 5                        # nadir kuralın hepsi yine alınır
+    assert counts["orta"] >= 10 and counts["sik"] >= 10  # her kural alt sınırına ulaşır
+    assert counts["orta"] + counts["sik"] == 25        # kalan 5 cümle rastgele doldurmadan
+
+
+def test_capped_sample_floor_respects_cap_and_seed():
+    from trgec.sampling import capped_sample, rule_counts
+
+    examples = _rule_pool() + [{"id": f"m{i}", "rules": ["sik", "orta"]} for i in range(40)]
+    subset = capped_sample(examples, 100, 0.5, max_per_rule=30, seed=3, min_per_rule=10)
+    counts = rule_counts(subset)
+    assert len(subset) == 100 and len({ex["id"] for ex in subset}) == 100
+    assert counts["sik"] <= 30 and counts["orta"] <= 30
+    again = capped_sample(examples, 100, 0.5, max_per_rule=30, seed=3, min_per_rule=10)
+    assert [ex["id"] for ex in subset] == [ex["id"] for ex in again]
+
+
+def test_capped_sample_rejects_floor_above_cap():
+    import pytest
+
+    from trgec.sampling import capped_sample
+
+    with pytest.raises(ValueError):
+        capped_sample(_rule_pool(), 60, 0.5, max_per_rule=10, min_per_rule=20)

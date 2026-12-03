@@ -11,6 +11,7 @@ geçişte eşit olasılıklı rastgele örnek seçer.
 
 from __future__ import annotations
 
+import math
 import random
 from collections import Counter, defaultdict
 from typing import Any, Iterable, Sequence, TypeVar
@@ -86,18 +87,30 @@ def capped_sample(
     max_per_rule: int = 2500,
     seed: int = 42,
     rules_key: str = "rules",
+    min_per_rule: int | None = None,
 ) -> list[dict[str, Any]]:
-    """Kural başına üst sınırlı alt küme (üçüncü karışım, rapor 05).
+    """Kural başına alt ve üst sınırlı alt küme (üçüncü karışım, rapor 05, bölüm 12.4).
 
     stratified_sample yalnızca alt sınır koyar; geri kalanı rastgele doldurduğu için en sık
     kural (GECTurk'te rule_6, hatalı cümlelerin yarısından çoğu) alt kümede de baskın kalır.
-    Burada hatalı cümleler, içerdikleri en nadir kuralın havuzdaki sıklığına göre sıralanır
-    (nadir önce; eşitler kendi içinde rastgele). Bir cümle, kurallarından hiçbiri üst sınıra
-    ulaşmamışsa alınır. Böylece nadir kuralların hepsi gelir, sık kurallar sınırda durur.
-    Üst sınır yüzünden kota dolmazsa kalan cümlelerden rastgele tamamlanır.
+    Burada üç aşama var:
+
+    1. Alt sınır: hatalı cümleler, içerdikleri en nadir kuralın havuzdaki sıklığına göre
+       sıralanır (nadir önce; eşitler kendi içinde rastgele). Bir cümle, kurallarından biri
+       henüz min_per_rule'a ulaşmamışsa ve hiçbiri max_per_rule'a ulaşmamışsa alınır.
+    2. Kalan kota rastgele sırayla doldurulur; üst sınır burada da geçerlidir.
+    3. Üst sınır yüzünden kota yine dolmazsa kalan cümlelerle (1. aşamadaki sırayla) tamamlanır.
+
+    min_per_rule verilmezse (None) 1. aşama kotanın tamamını nadir-önce sırayla doldurur.
+    Bu, pilot5 verisini üreten ilk sürümdür: sık kurallar (de/da) sona kaldığı için kota
+    onlara gelmeden dolar. Alt sınır verilince nadir kurallar yine tam alınır, sık kurallar
+    rastgele doldurmada doğal paylarına yaklaşır.
     """
     if not 0.0 <= clean_ratio <= 1.0:
         raise ValueError("clean_ratio 0 ile 1 arasında olmalı")
+    if min_per_rule is not None and min_per_rule > max_per_rule:
+        raise ValueError("min_per_rule max_per_rule'dan büyük olamaz")
+    floor = math.inf if min_per_rule is None else min_per_rule
     rng = random.Random(seed)
     clean = [i for i, ex in enumerate(examples) if not ex[rules_key]]
     dirty = [i for i, ex in enumerate(examples) if ex[rules_key]]
@@ -106,19 +119,29 @@ def capped_sample(
 
     frequency = rule_counts([examples[i] for i in dirty], rules_key)
     rng.shuffle(dirty)
-    dirty.sort(key=lambda i: min(frequency[r] for r in examples[i][rules_key]))  # sıralama kararlı: rastgelelik korunur
+    rare_first = sorted(dirty, key=lambda i: min(frequency[r] for r in examples[i][rules_key]))  # kararlı: eşitlerde rastgelelik korunur
 
     counts: Counter = Counter()
     chosen: list[int] = []
-    skipped: list[int] = []
-    for i in dirty:
+    taken: set[int] = set()
+
+    def take(i: int) -> None:
+        chosen.append(i)
+        taken.add(i)
+        counts.update(set(examples[i][rules_key]))
+
+    for i in rare_first:  # 1. alt sınır
         rules = set(examples[i][rules_key])
-        if len(chosen) < n_dirty and all(counts[r] < max_per_rule for r in rules):
-            chosen.append(i)
-            counts.update(rules)
-        else:
-            skipped.append(i)
-    chosen += skipped[: max(0, n_dirty - len(chosen))]
+        if len(chosen) >= n_dirty:
+            break
+        if any(counts[r] < floor for r in rules) and all(counts[r] < max_per_rule for r in rules):
+            take(i)
+    for i in dirty:  # 2. rastgele doldurma, üst sınırla
+        if len(chosen) >= n_dirty:
+            break
+        if i not in taken and all(counts[r] < max_per_rule for r in set(examples[i][rules_key])):
+            take(i)
+    chosen += [i for i in rare_first if i not in taken][: max(0, n_dirty - len(chosen))]  # 3. sınırı aşarak tamamla
 
     picked = chosen + rng.sample(clean, n_clean)
     rng.shuffle(picked)

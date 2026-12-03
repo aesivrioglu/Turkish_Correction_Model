@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import random
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -804,6 +805,35 @@ def apply_error(draft: Draft, category: str, ctx: Context, rng: random.Random) -
     start, end, options = rng.choice(candidates)
     draft.replace(start, end, rng.choice(options), category)
     return True
+
+
+def collect_proper_stems(texts, min_count: int = 3) -> frozenset[str]:
+    """Metinlerde kesmeyle ek almış (yani özel ad olduğu belli) sözcük gövdeleri: 'Ankara', 'Türk'.
+
+    Context.proper_stems için. En az min_count kez görülen gövdeler alınır; dil adları ve kurum
+    adı başları dışarıda kalır (onlara kesme konmaz).
+    """
+    counts: Counter = Counter()
+    for text in texts:
+        for token in text.split():
+            core = split_token(token)[1]
+            for apostrophe in _APOSTROPHES:
+                if apostrophe in core:
+                    stem = core.split(apostrophe, 1)[0]
+                    if len(stem) > 1 and stem[0].isupper() and stem[1:].islower():
+                        counts[stem] += 1
+                    break
+    excluded = set(LANGUAGES) | set(INSTITUTION_HEADS)
+    return frozenset(stem for stem, n in counts.items() if n >= min_count and stem not in excluded)
+
+
+def candidate_spans(sentence: str, category: str, ctx: Context) -> list[tuple[int, int]]:
+    """Cümlede bir kategorinin doğru yazılmış örneklerinin yeri (sözcük aralıkları).
+
+    Dokunulmaz örneklerde modelin neye dokunmaması gerektiğini göstermek için.
+    """
+    draft = Draft.of(sentence)
+    return [(start, end) for start, end, _ in FINDERS[category](draft.tokens, draft.locked, ctx, random.Random(0))]
 
 
 def features(sentence: str, ctx: Context, categories: list[str] | None = None) -> list[str]:

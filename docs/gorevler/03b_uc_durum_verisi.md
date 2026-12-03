@@ -44,7 +44,7 @@ Türkçe yazım kurallarının uç durumları için kurala dayalı sentetik hata
 ### 4. Uç durum doğrulama seti
 
 - [x] Yedek havuzdan her kategori için 30 hatalı ve 15 dokunulmaz cümle (yaklaşık 500).
-- [ ] Kullanıcı hepsini okur; yanlış altın düzeltilir ya da atılır.
+- [ ] Kullanıcı hepsini okur; yanlış altın düzeltilir ya da atılır. Okuma tablosu: `python scripts/edge_reading_sheet.py` → `outputs/okuma_edge_dev.csv` (kategoriye göre sıralı, değişen yer köşeli ayraçla işaretli, iki e/h sütunu).
 - [x] `scripts/summarize_edge.py` kategori başına tam düzeltme, P, R, F0.5 ve dokunulmaz cümlede bozma oranını raporlar (önce `scripts/evaluate.py`).
 
 ### 5. GECTurk'ü yeniden dengele
@@ -61,10 +61,13 @@ Türkçe yazım kurallarının uç durumları için kurala dayalı sentetik hata
 
 ### 7. pilot5 (Kaggle)
 
-- [ ] D2 karışımının 6.000 örneklik küçültülmüş hali, pilot3 ile aynı ayarlar.
-- [ ] Değerlendirme: `gecturk_dev_2k`, `gpt_dev`, `gpt_dev_clean`, `oscar_dev`, `oscar_dev_clean` ve uç durum doğrulama seti.
-- [ ] İsteğe bağlı ikinci kol: learning rate 1e-4.
-- [ ] Sonuç rapor 05'e eklenir; Kapı B buna göre kapanır.
+- [x] D2 karışımının 6.000 örneklik küçültülmüş hali, pilot3 ile aynı ayarlar (`configs/pilot5.yaml`).
+- [x] Değerlendirme: `gecturk_dev_2k`, `gpt_dev`, `gpt_dev_clean`, `oscar_dev`, `oscar_dev_clean` ve uç durum doğrulama seti (ayrıca `*_tdk` kopyaları).
+- [x] İsteğe bağlı ikinci kol: learning rate 1e-4 (`configs/pilot5_lr.yaml`). Sonuç: 2e-4 kalır.
+- [x] Sonuç rapor 05'e eklendi (bölüm 12).
+- [x] GECTurk örneklemesi kararı: alt 500, üst 3.500 (kullanıcı onayı 2026-12-04; K10). Veri ve `edge_dev` yeniden üretildi, okuma tablosu yenilendi (rapor 05, bölüm 13).
+- [ ] pilot6 (`configs/pilot6.yaml`): pilot5 ile aynı ayarlar, yeni veri. de/da kuralları geri geliyor mu?
+- [ ] Kapı B buna göre kapanır.
 
 ## Bitti sayılması için
 

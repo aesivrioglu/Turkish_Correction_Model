@@ -13,6 +13,48 @@ Kayıt biçimi:
 - Sıradaki adım:
 ```
 
+## 2026-12-04, görev 03b (GECTurk örneklemesi: alt sınır)
+
+- Yapılan:
+  - Kullanıcı "alt 500, üst 3.500" önerisini onayladı (K10, 2026-12-04 notu).
+  - `sampling.capped_sample`'a `min_per_rule` eklendi. Fonksiyon üç aşamalı: önce alt sınır (nadir önce), sonra rastgele doldurma (üst sınırla), en son tamamlama. Alt sınır verilmezse pilot5'teki sonucu birebir veriyor (gerçek havuzda denendi). Üç yeni test eklendi.
+  - `configs/base.yaml`: `gecturk_min_per_rule: 500`, `gecturk_max_per_rule: 3500`. `prepare_data.py --step edge_v3` ile GECTurk alt kümesi ve uç durum setleri yeniden üretildi; GPT GEC dosyaları değişmedi.
+  - Sızıntı taraması v3, uç durum eğitiminde bir cümlenin `edge_dev` ile 8 kelimelik ortak dizi paylaştığını buldu (aynı haberden iki cümle). `_build_edge_sets` artık önce doğrulama setini kuruyor, sonra onunla ortak dizi paylaşan üretim taşıyıcılarını atıyor. Tarama temiz.
+  - `outputs/okuma_edge_dev.csv` yeni setle yeniden üretildi (540 satır, yeri bulunamayan dokunulmaz yok).
+  - `configs/pilot6.yaml` (pilot5 ile aynı, yeni veri). pilot5 verisinin yedeği: `data/processed/yedek_pilot5/`.
+- Ölçülen:
+  - GECTurk alt kümesi, kural başına cümle (v2 / pilot5 / yeni): `rule_1` 2.094 / 1.056 / 2.068; `rule_5` 1.769 / 906 / 1.862; `rule_6` 5.429 / 2.500 / 3.500; `rule_11` 904 / 2.234 / 1.017; `rule_22` 610 / 2.057 / 768. 500'ün altındaki kuralların hepsi alındı. `rule_6` dışında her kural v2'deki sayısını koruyor ya da artırıyor.
+  - Yeni `edge_dev`'in yalnızca 74 cümlesi pilot5'teki setle ortak.
+  - `pytest -q`: 191 geçti.
+- Sorun ya da açık soru: Değişiklikler commit edilmedi. pilot6 için commit, push ve Kaggle veri setinin yeni sürümü kullanıcı onayı bekliyor.
+- Sıradaki adım:
+  - Onay gelirse pilot6 (tek kol, yaklaşık 45 dakika).
+  - Bakılacak: `gecturk_dev_2k`'de de/da kuralları geri geliyor mu, nadir kuralların kazancı korunuyor mu?
+  - Kullanıcı yeni `okuma_edge_dev.csv`'yi okur.
+  - Ardından Kapı B maddeleri.
+
+## 2026-12-03 (akşam), görev 03b (pilot5 sonuçları ve okuma tablosu)
+
+- Yapılan:
+  - `scripts/edge_reading_sheet.py`: `edge_dev`'i okumak için `outputs/okuma_edge_dev.csv` (540 satır, kategoriye göre sıralı, değişen yer köşeli ayraçla işaretli, iki e/h sütunu).
+  - Özel ad gövdesi çıkarımı `prepare_data.py`'den `trgec.edgecases.collect_proper_stems`'e taşındı; `candidate_spans` eklendi. `pytest -q`: 188 geçti.
+  - pilot5 (Kaggle v7, iki kol) bitti; tahminler indirildi, ERRANT-TR ile skorlandı, `summarize_edge.py` çalıştı. Rapor 05, bölüm 12.
+  - TDK "Kesme İşareti" sayfası yeniden okundu: `Anayasa'nın` ve kişi adından sonraki unvan (`Dışişleri Bakanı'nın`) altınları doğru.
+- Ölçülen:
+  - F0.5, pilot5 2e-4: `gecturk_dev_2k` 82,4 (pilot3 89,7, pilot4 84,8); `gpt_dev` 85,5; `oscar_dev` 62,8; `edge_dev` 88,8 (altın doğrulanmadı). 1e-4 her sette 0,7–1,6 puan geride; aralıklar örtüşüyor.
+  - Hatasız cümlede değişiklik: `gecturk_dev_2k` %5,8; `gpt_dev_clean` %8,8; `edge_dev` dokunulmaz %2,0.
+  - GECTurk: nadir kurallar arttı (`rule_10` %24 → %64, `rule_21` %14 → %57), de/da düştü (`rule_1` %56 → %43). v3 örneklemesi de/da'yı yarıya indiriyor; üst sınırı yükseltmek bunu düzeltmiyor (sıralamadan).
+  - Uç durumda zayıf: gereksiz kesme (R %50; kurum adında kesmeyi kaldırmıyor), -ki eki (tam %63), kesme eksik (R %67).
+- Karar ya da değişiklik:
+  - learning rate 2e-4 kalır (yön tutarlı, fark aralık içinde).
+  - Öneri, onay bekliyor: GECTurk örneklemesi "alt 500, üst 3.500".
+- Sorun ya da açık soru:
+  - Örnekleme değişirse `edge_dev` de değişir; kullanıcı okumayı yeni setle yapmalı.
+  - Şüpheli altınlar: tek başına `Başbakan'ın` (eğitimde 21), `Kongre'de` (1).
+  - Az sayıda anlam değiştiren düzeltme görüldü (`Olması → Olmaması`).
+  - Bu oturumun değişiklikleri commit edilmedi.
+- Sıradaki adım: Kullanıcı örnekleme kararını verir. Onaylanırsa `capped_sample`'a alt sınır eklenir, veri yeniden üretilir, okuma tablosu yenilenir ve pilot6 ile doğrulanır. Ardından Kapı B maddeleri (OSCAR'ın çıkması, `max_len`, epoch, keşif listesi).
+
 ## 2026-12-03, görev 03b (uç durum verisi ve üçüncü karışım)
 
 - Yapılan:

@@ -95,6 +95,8 @@ Yeni bedel: aktif çalışma tahmini 72 saatten 90–100 saate, GPU 10 saatten 2
 
 **2026-12-03 notu (rapor 05, onaylanan plan):** Üçüncü karışımda kural etiketi olmadığı için GECTurk alt kümesi `sampling.capped_sample` ile seçilir: hatalı cümleler en nadir kurallarına göre sıralanır, her kural en çok 2.500 cümleyle sınırlanır, nadir kuralların hepsi alınır. Hatasız oran %50 kalır.
 
+**2026-12-04 notu (kullanıcı onayıyla, rapor 05, 12.4):** pilot5'te de/da kuralları GECTurk doğrulamada geriledi (`rule_1` tam doğru cümle %56 → %43). Nedeni üst sınır değil, sıralama: kota en nadir kuraldan başlayarak dolduğu için sık kurallar sona kaldı ve alt kümedeki payları yarıya indi (`rule_1` 2.014 → 1.053). `capped_sample`'a alt sınır eklendi: önce her kurala 500 cümleye kadar yer açılır (nadir önce), kalan kota rastgele dolar, hiçbir kural 3.500'ü geçmez (`sampling.v3.gecturk_min_per_rule`, `gecturk_max_per_rule`). Nadir kuralların hepsi yine alınır; de/da v2 düzeyine döner (`rule_1` yaklaşık 2.100). Bedel: v3'te 2.000'i aşan `rule_11`, `rule_22`, `rule_23` yaklaşık 750–1.050'ye iner. Taşıyıcı havuzu seçilmeyen GECTurk cümlelerinden oluştuğu için uç durum eğitim ve doğrulama setleri de yeniden üretildi.
+
 ### K11. Token sınırı ölçülerek konur
 
 - **Karar:** `max_len` tahminle değil, seçilen modelin tokenizer'ıyla ölçülen uzunlukların %95'lik dilimine göre belirlenir (`trgec.lengths.suggest_max_len`).

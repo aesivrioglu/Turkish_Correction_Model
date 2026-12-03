@@ -44,7 +44,8 @@ sampling:
     gpt_dev_clean_n: 250
   v3:                               # üçüncü karışım (K29, K30, rapor 05; 2026-12-03)
     gecturk_n: 24000
-    gecturk_max_per_rule: 2500      # etiket kalktı: sık kuralların payı sınırlanır, nadir kuralların hepsi alınır
+    gecturk_min_per_rule: 500       # K10, 2026-12-04 notu: önce her kurala 500'e kadar yer (nadir önce), kalan kota rastgele
+    gecturk_max_per_rule: 3500      # hiçbir kural bunu geçmez (pilot5: alt sınırsız, üst 2.500)
     gpt_n: 18000
     gpt_max_changed_ratio: 0.3      # hatalı cümlede değişen sözcük oranı üst sınırı (pilot4: GPT GEC fazla değiştiriyordu)
     gpt_rewrite_threshold: 0.4      # sözcük grubunda normalleştirilmiş harf uzaklığı; üstü yeniden yazma sayılır

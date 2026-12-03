@@ -1,0 +1,138 @@
+"""Uç durum doğrulama setini (edge_dev) elle okumak için Excel'de açılan bir tablo üretir.
+
+Neden: edge_dev'in hedefleri kurallarla üretildi. Skoru güvenilir saymadan önce bir insanın
+hedeflerin TDK'ye uyduğunu ve üretilen hataların gerçekten hata olduğunu görmesi gerekir.
+
+Tablo kategoriye göre sıralıdır: her kategoride önce hatalı cümleler, sonra dokunulmaz
+cümleler (model hiçbir şeyi değiştirmemeli). Değişen ya da dikkat edilecek sözcükler cümle
+içinde [köşeli ayraç] ile işaretlenir. Okuyan kişi iki sütunu "e" ya da "h" ile doldurur.
+
+Dokunulmaz cümlelerde dikkat edilecek yer, veriyi üreten bulucularla yeniden bulunur. Bunun için
+Zemberek ve özel ad gövdeleri gerekir; gövdeler veri üretimindeki havuzdan değil, mevcut
+eğitim setlerinden çıkarılır. Bu yüzden nadiren bir yer bulunamayabilir; o satırda belirtilir.
+
+Örnek:
+    python scripts/edge_reading_sheet.py
+    python scripts/edge_reading_sheet.py --out outputs/okuma_edge_dev.csv
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import difflib
+import sys
+from pathlib import Path
+
+from trgec.config import load_config
+from trgec.convert import read_jsonl
+from trgec.edgecases import FINDERS, Context, candidate_spans, collect_proper_stems
+
+# Kategori adı ve okurken neye bakılacağı (TDK Yazım Kılavuzu; rapor 05, bölüm 10).
+CATEGORY_GUIDE = {
+    "kesme_eksik": ("Özel ada gelen ek", "Özel ada gelen çekim eki kesmeyle ayrılır (Ankara'ya). Kurum adlarında kesme yoktur."),
+    "kesme_fazla": ("Gereksiz kesme", "Kurum adına, dil adına (Türkçede), yapım ve çokluk ekine (Ankaralı, Türkler) kesme konmaz."),
+    "sayi_eki": ("Sayıya gelen ek", "Ek sayının okunuşuna uyar (1990'da, 2023'te, 2'nci). Üleştirme yazıyla yazılır (ikişer)."),
+    "kisaltma_eki": ("Kısaltmaya gelen ek", "Ek son harfin okunuşuna uyar: TDK'nin (ke-nin), CHP'yi (pe-yi)."),
+    "ki_eki": ("-ki eki", "Sıfat yapan -ki bitişik yazılır (evdeki). Yalnız dünkü, bugünkü, öbürkü uyuma girer."),
+    "soru_eki": ("Soru eki", "mı/mi ayrı yazılır ve önceki sözcüğe uyar; sonraki ekler ona bitişir (gelecek misin)."),
+    "buyuk_harf": ("Büyük harf", "Özel ad, dil ve millet adı, belirli tarihteki ay adı büyük harfle başlar (29 Ekim)."),
+    "alinti_uyum": ("Alıntı kelimede ek uyumu", "Son sesi ince okunan alıntı kelimeler ince ek alır (saate, kontrolü, kalbi)."),
+    "yaygin_yanlis": ("Sık yanlış yazılan kelime", "Sözlükteki biçim doğrudur (herkes, yalnız, tabii ki, birdenbire)."),
+    "turkce_karakter": ("Türkçe karakter", "ç, ğ, ı, ö, ş, ü yerine ASCII harf yazılmış."),
+    "klavye": ("Klavye hatası", "Komşu tuş, harf düşmesi, harf ikilenmesi ya da iki harfin yer değiştirmesi."),
+    "konusma_dili": ("Konuşma dili", "Konuşma biçimi yazıya geçmiş: geliyom, yapcam, bi, napıyorsun."),
+    "bitisik_ayri": ("Bitişik ve ayrı yazım", "her şey, bir şey, on beş ayrı yazılır; -ken bitişik yazılır (gelirken)."),
+}
+
+COLUMNS = [
+    "sıra", "id", "kategori", "tür", "neye bak", "hatalı cümle", "doğru cümle", "değişiklik",
+    "doğru cümle doğru mu (e/h)", "hata gerçek mi (e/h)", "not / doğrusu",
+]
+
+
+def bracket(tokens: list[str], spans: list[tuple[int, int]]) -> str:
+    """Sözcük aralıklarını köşeli ayraçla işaretleyip cümleyi geri birleştirir."""
+    out = list(tokens)
+    for start, end in spans:
+        if start < end:
+            out[start] = "[" + out[start]
+            out[end - 1] = out[end - 1] + "]"
+    return " ".join(out)
+
+
+def mark_changes(source: str, target: str) -> tuple[str, str]:
+    """Kaynak ve hedefte birbirinden farklı sözcük öbeklerini işaretler."""
+    a, b = source.split(), target.split()
+    source_spans, target_spans = [], []
+    for tag, a_start, a_end, b_start, b_end in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes():
+        if tag != "equal":
+            source_spans.append((a_start, a_end))
+            target_spans.append((b_start, b_end))
+    return bracket(a, source_spans), bracket(b, target_spans)
+
+
+def category_of(record: dict) -> str:
+    return record["rules"][0] if record["rules"] else record["extra"]["contrast_for"]
+
+
+def rows_for(records: list[dict], ctx: Context) -> tuple[list[list[str]], int]:
+    """Tablo satırları ve dokunulmaz cümlelerden yeri bulunamayanların sayısı."""
+    order = {name: k for k, name in enumerate(FINDERS)}
+    records = sorted(records, key=lambda r: (order[category_of(r)], not r["rules"], r["id"]))
+    rows, unmarked = [], 0
+    for number, record in enumerate(records, start=1):
+        category = category_of(record)
+        label, guide = CATEGORY_GUIDE[category]
+        if record["rules"]:
+            source, target = mark_changes(record["source"], record["target"])
+            edits = record["extra"].get("edge_edits", [])
+            change = " ; ".join(f"{e['after']} → {e['before']}" for e in edits)
+            rows.append([str(number), record["id"], label, "hatalı", guide, source, target, change, "", "", ""])
+        else:
+            spans = candidate_spans(record["target"], category, ctx)
+            tokens = record["target"].split()
+            if spans:
+                change = "dikkat: " + " ; ".join(" ".join(tokens[s:e]) for s, e in spans)
+            else:
+                unmarked += 1
+                change = "yer bulunamadı: cümlenin tamamına bak"
+            rows.append([
+                str(number), record["id"], label, "dokunulmaz", guide,
+                "(aynı cümle; model hiçbir şeyi değiştirmemeli)", bracket(tokens, spans), change, "", "-", "",
+            ])
+    return rows, unmarked
+
+
+def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--set", default="edge_dev", dest="name")
+    parser.add_argument("--out", default="outputs/okuma_edge_dev.csv")
+    parser.add_argument("--config", default="configs/base.yaml")
+    args = parser.parse_args()
+
+    processed = Path(load_config(args.config)["paths"]["processed"])
+    records = read_jsonl(processed / f"{args.name}.jsonl")
+    if any("[" in r["source"] + r["target"] or "]" in r["source"] + r["target"] for r in records):
+        raise SystemExit("Cümlelerde köşeli ayraç var; işaretleme karışır. Başka bir işaret seçilmeli.")
+
+    from trgec.quality import zemberek_word_checker
+
+    stem_texts = [r["target"] for name in ("gecturk_train_v3", "edge_train_12k") for r in read_jsonl(processed / f"{name}.jsonl")]
+    ctx = Context(is_word=zemberek_word_checker(), proper_stems=collect_proper_stems(stem_texts))
+    rows, unmarked = rows_for(records, ctx)
+
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    # Noktalı virgül ve BOM: Türkçe Excel dosyayı çift tıklamayla doğru sütunlara ve harflere açar.
+    with out.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.writer(handle, delimiter=";")
+        writer.writerow(COLUMNS)
+        writer.writerows(rows)
+    errors = sum(1 for row in rows if row[3] == "hatalı")
+    print(f"{out}: {len(rows)} satır ({errors} hatalı, {len(rows) - errors} dokunulmaz); yeri bulunamayan dokunulmaz: {unmarked}")
+
+
+if __name__ == "__main__":
+    main()

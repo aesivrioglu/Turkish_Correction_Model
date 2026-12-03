@@ -217,3 +217,23 @@ def test_keyboard_neighbors_follow_turkish_q_layout():
 def test_loanword_rule_skips_foreign_words_and_business_names():
     assert one("British Petroleum açıkladı.", "alinti_uyum") is None
     assert one("Saray Pastaneleri'nin şubesi.", "kesme_eksik") is None
+
+
+# --- Okuma tablosu yardımcıları ------------------------------------------------------------------
+
+
+def test_collect_proper_stems_counts_apostrophe_stems_and_skips_languages():
+    from trgec.edgecases import collect_proper_stems
+
+    texts = ["Ankara'ya gittik.", "Ankara'dan döndük.", "Ankara’da kaldık.", "Türkçe'de yanlış.",
+             "Türkçe'nin yazımı.", "Türkçe'yi sevdik.", "İzmir'e bir kez."]
+    stems = collect_proper_stems(texts, min_count=3)
+    assert stems == frozenset({"Ankara"})  # İzmir bir kez geçti; dil adı dışarıda
+
+
+def test_candidate_spans_points_at_the_correct_forms():
+    from trgec.edgecases import candidate_spans
+
+    sentence = "Dün TDK'nin raporu ve THY'nin açıklaması geldi."
+    assert candidate_spans(sentence, "kisaltma_eki", CTX) == [(1, 2), (4, 5)]
+    assert candidate_spans("Bugün hava güzel.", "kisaltma_eki", CTX) == []
