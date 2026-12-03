@@ -66,7 +66,7 @@ Türkçe yazım kurallarının uç durumları için kurala dayalı sentetik hata
 - [x] İsteğe bağlı ikinci kol: learning rate 1e-4 (`configs/pilot5_lr.yaml`). Sonuç: 2e-4 kalır.
 - [x] Sonuç rapor 05'e eklendi (bölüm 12).
 - [x] GECTurk örneklemesi kararı: alt 500, üst 3.500 (kullanıcı onayı 2026-12-04; K10). Veri ve `edge_dev` yeniden üretildi, okuma tablosu yenilendi (rapor 05, bölüm 13).
-- [ ] pilot6 (`configs/pilot6.yaml`): pilot5 ile aynı ayarlar, yeni veri. de/da kuralları geri geliyor mu?
+- [x] pilot6 (`configs/pilot6.yaml`): pilot5 ile aynı ayarlar, yeni veri. de/da kuralları geri geldi; `gecturk_dev_2k` 82,4 → 84,3 (rapor 05, 13.5). Son pilot.
 - [ ] Kapı B buna göre kapanır.
 
 ## Bitti sayılması için

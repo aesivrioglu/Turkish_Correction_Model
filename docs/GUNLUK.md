@@ -13,6 +13,27 @@ Kayıt biçimi:
 - Sıradaki adım:
 ```
 
+## 2026-12-04 (devam), görev 03b (pilot6)
+
+- Yapılan:
+  - Commit `2984dfd` ve push. Kaggle veri setine yeni sürüm yüklendi (değişen dosyalar: `gecturk_train_v3`, `edge_train_12k`, `edge_dev`).
+  - pilot6 Kaggle'da koştu (not defteri sürüm 8, 34 dakika). Tahminler indirildi, ERRANT-TR ile skorlandı, `summarize_edge.py` çalıştı. Rapor 05, 13.5.
+- Ölçülen:
+  - F0.5, pilot5 → pilot6:
+    - `gecturk_dev_2k` 82,4 → 84,3; recall 81,3 → 84,6.
+    - `gpt_dev` 85,5 → 85,2.
+    - `oscar_dev` 62,8 → 62,2.
+    - `edge_dev` 89,3 (yeni set, pilot5 ile kıyaslanamaz).
+  - Kural başına tam doğru, pilot5 → pilot6: `rule_1` %43,2 → %49,3, `rule_5` %68,6 → %78,5, `rule_6` %67,6 → %73,1. Nadir kurallar korundu. Toplam tam doğru 1.633 → 1.667 (pilot3: 1.672).
+  - `gpt_dev_clean`'de değişiklik oranı %8,8 → %10,4 (4 cümle). Değişikliklerin çoğu gerçek düzeltme, çünkü bu setin altınları kirli.
+  - Eğitim: loss 0,334 → 0,048, 375 adım, 721 sn, 4×4 grup.
+- Karar ya da değişiklik: Yeni örnekleme kalır. pilot6 son pilot; kullanıcıyla 2026-12-04'te konuşuldu, bundan sonra yeni pilot ancak bir şey açıkça bozulursa yapılır.
+- Sorun ya da açık soru: Rapor ve günlükteki pilot6 sonuçları henüz commit edilmedi.
+- Sıradaki adım:
+  - Kullanıcı yeni `okuma_edge_dev.csv`'yi okur.
+  - Kapı B maddeleri: OSCAR'ın karışımdan çıkması, `max_len`, epoch sayısı, keşif listesi (en fazla üç teknik).
+  - Ardından D1 ve D2 tam eğitimleri.
+
 ## 2026-12-04, görev 03b (GECTurk örneklemesi: alt sınır)
 
 - Yapılan:

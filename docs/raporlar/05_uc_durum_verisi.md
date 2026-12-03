@@ -1,6 +1,6 @@
 # Rapor 05: Uç durum verisi ve ana karışım önerisi
 
-Tarih: 2026-12-02; uygulama 2026-12-03. Durum: kullanıcı onayladı ve uç durum denetimini asistana bıraktı; setler üretildi (bölüm 11), pilot5 yapıldı (bölüm 12); GECTurk örneklemesi kullanıcı onayıyla değişti ve veri yeniden üretildi (bölüm 13, 2026-12-04); pilot6 onay bekliyor. Karar bağlamı: K29 (kural etiketi çıkarıldı), K30 (uç durum verisi ana karışıma girer). Görev dosyası: `gorevler/03b_uc_durum_verisi.md`.
+Tarih: 2026-12-02; uygulama 2026-12-03. Durum: kullanıcı onayladı ve uç durum denetimini asistana bıraktı; setler üretildi (bölüm 11), pilot5 yapıldı (bölüm 12); GECTurk örneklemesi kullanıcı onayıyla değişti, veri yeniden üretildi ve pilot6 ile doğrulandı (bölüm 13, 2026-12-04). Üçüncü karışım Kapı B için hazır. Karar bağlamı: K29 (kural etiketi çıkarıldı), K30 (uç durum verisi ana karışıma girer). Görev dosyası: `gorevler/03b_uc_durum_verisi.md`.
 
 Yalnızca eğitim kaynakları okundu (GECTurk train hedefleri, GPT GEC `train.csv` düzeltmeleri). Düzeltme işareti sayımında doğrulama setlerinin altın cümleleri de sayıldı. Test setlerine bakılmadı.
 
@@ -442,3 +442,50 @@ Alt sınır verilmezse fonksiyon pilot5'teki alt kümeyi birebir üretir; bu, ge
 - **Hatasız cümle:** Değişiklik oranı düşüyor mu?
 
 `edge_dev` skoru pilot5 ile doğrudan kıyaslanamaz, çünkü set değişti.
+
+### 13.5 pilot6 sonuçları (2026-12-04)
+
+Kaggle'da sürüm 8 olarak koştu ve 34 dakika sürdü. Eğitim pilot5 ile aynı koşullarda yapıldı: 375 adım, 4×4 grup (bellek yetmeyince pilot5'teki gibi otomatik küçüldü), loss 0,334 → 0,048. Skorlar ERRANT-TR `cs`, F0.5 (parantez içinde %95 güven aralığı):
+
+| Set | pilot3 | pilot4 | pilot5 | pilot6 |
+| --- | --- | --- | --- | --- |
+| `gecturk_dev_2k` | 89,7 | 84,8 | 82,4 (80,5–84,3) | **84,3** (82,4–86,0) |
+| `gecturk_dev_2k_tdk` | – | – | 82,8 | 84,8 |
+| `gpt_dev` | 83,5 | 86,3 | 85,5 (83,7–87,3) | 85,2 (83,4–87,0) |
+| `oscar_dev` | 80,9 | 64,0 | 62,8 | 62,2 |
+| `edge_dev` | – | – | 88,8 (eski set) | 89,3 (86,0–91,9; yeni set) |
+
+Hatasız cümlede değişiklik oranı:
+- `gecturk_dev_2k`: %5,8 → %5,5.
+- `gpt_dev_clean`: %8,8 → %10,4 (22 → 26 cümle).
+- `edge_dev` dokunulmaz: %2,0 → %2,0.
+- `oscar_dev_clean`: %62,4 → %64,4.
+
+GECTurk'te kural başına tam doğru cümle oranı (`gecturk_dev_2k`, %):
+
+| Kural | n | pilot3 | pilot4 | pilot5 | pilot6 |
+| --- | --- | --- | --- | --- | --- |
+| `rule_6` | 417 | 70,7 | 70,0 | 67,6 | 73,1 |
+| `rule_12` | 158 | 67,1 | 67,7 | 67,1 | 72,2 |
+| `rule_1` | 146 | 56,2 | 47,9 | 43,2 | 49,3 |
+| `rule_5` | 121 | 76,0 | 66,1 | 68,6 | 78,5 |
+| `rule_22` | 51 | 60,8 | 70,6 | 78,4 | 82,4 |
+| `rule_4` | 28 | 42,9 | 67,9 | 75,0 | 75,0 |
+| `rule_10` | 25 | 24,0 | 48,0 | 64,0 | 56,0 |
+| `rule_24` | 22 | 18,2 | 13,6 | 40,9 | 40,9 |
+| `rule_21` | 7 | 14,3 | 42,9 | 57,1 | 57,1 |
+| hatasız | 1.000 | 97,4 | 95,8 | 94,2 | 94,5 |
+| **toplam tam doğru** | 2.000 | 1.672 | 1.644 | 1.633 | 1.667 |
+
+Yorum:
+
+- **Örnekleme düzeltmesi amacına ulaştı.**
+  - de/da kuralları geri geldi. `rule_5` ve `rule_6` pilot3'ü de geçti; `rule_1` hâlâ pilot3'ün yaklaşık 7 puan gerisinde.
+  - GECTurk F0.5 1,9 puan arttı. Artış büyük ölçüde recall'dan geliyor: 81,3 → 84,6. Güven aralıkları örtüşüyor, ama kural başına tablo da aynı yönü gösteriyor.
+- **Nadir kurallardaki kazanç korundu.** `rule_10`'daki düşüş 2 cümle (n = 25).
+- **Diğer setler:** GPT GEC ve OSCAR değişmedi (fark güven aralığı içinde). Bu beklenen bir sonuç, çünkü bu veriler değişmedi.
+- **`gpt_dev_clean`'deki artış 4 cümle.** 26 değişikliğin çoğu gerçek düzeltme, çünkü bu setin "hatasız" altınları gerçekte yazım hataları içeriyor: `Yenı → Yeni`, `yanısıra → yanı sıra`, `Trabzondan → Trabzon'dan`, `Bir çok → Birçok`. Anlamı bozan düzeltme az: `Arpad → Arpa`, `tanıdığınızın → tanıdığımızın`. Bu yüzden bu oran aşırı düzeltmeyi olduğundan yüksek gösteriyor; ayrıntı `outputs/eval/gpt_dev_clean_p6_changes.txt`.
+- **`edge_dev`:** Yeni setin kategori özetine göre en zayıf iki kategori pilot5'tekiyle aynı. Gereksiz kesmede recall %53,3, özel ada gelen ekte %70. Altınlar kullanıcı okuyana kadar bu skor kesin değil.
+- **pilot3 ile kalan fark** (89,7 → 84,3) çoğunlukla pilot4'te, organik veri karışıma girdiğinde ortaya çıktı (12.4). Karşılığında `gpt_dev` 83,5'ten 85,2'ye çıktı ve uç durum yeteneği kazanıldı.
+
+**Sonuç:** Yeni örnekleme kalır. Üçüncü karışım (v3) Kapı B için hazır; yeni bir pilot gerekmiyor.
