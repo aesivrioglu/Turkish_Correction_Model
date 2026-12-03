@@ -42,6 +42,33 @@ sampling:
     clean_n: 6000                   # organik hatasız: kullanılmayan GPT GEC hedefleri
     gpt_dev_n: 500
     gpt_dev_clean_n: 250
+  v3:                               # üçüncü karışım (K29, K30, rapor 05; 2026-12-03)
+    gecturk_n: 24000
+    gecturk_max_per_rule: 2500      # etiket kalktı: sık kuralların payı sınırlanır, nadir kuralların hepsi alınır
+    gpt_n: 18000
+    gpt_max_changed_ratio: 0.3      # hatalı cümlede değişen sözcük oranı üst sınırı (pilot4: GPT GEC fazla değiştiriyordu)
+    gpt_rewrite_threshold: 0.4      # sözcük grubunda normalleştirilmiş harf uzaklığı; üstü yeniden yazma sayılır
+    clean_n: 6000
+    edge_reserve_percent: 15        # uç durum doğrulama seti için ayrılan taşıyıcı payı (kimliğe göre sabit)
+    edge_contrast_n: 3000           # dokunulmaz örnek: doğru uç durum içeren, değişmeden kalan cümle
+    edge_second_error_p: 0.35       # bir cümleye ikinci hata eklenme olasılığı
+    edge_third_error_p: 0.1
+    edge_dev_errors_per_category: 30
+    edge_dev_contrast_per_category: 15
+    edge_quotas:                    # kategori başına hatalı cümle (birincil hata); toplam 9.000
+      kesme_eksik: 700
+      kesme_fazla: 800
+      sayi_eki: 700
+      kisaltma_eki: 400
+      ki_eki: 700
+      soru_eki: 600
+      buyuk_harf: 900
+      alinti_uyum: 500
+      yaygin_yanlis: 900
+      turkce_karakter: 900
+      klavye: 700
+      konusma_dili: 500
+      bitisik_ayri: 700
 
 model:
   candidates:                       # K7 (2026-11-23 notu): sekiz aday; kimlik, parametre ve lisans doğrulandı (rapor 03a, bölüm 9)

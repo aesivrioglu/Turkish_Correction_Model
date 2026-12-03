@@ -1,0 +1,14 @@
+# Üçüncü karışımın kısa denemesi (görev 03b, adım 7): D2 v3'ün 6.000 örneklik küçültülmüş hali.
+# Oranlar D2 ile aynı: GECTurk %40, uç durum %20, GPT GEC %30, organik hatasız %10.
+# Etiket yok (K29): bütün örnekler "yalnızca düzelt" talimatıyla.
+inherits: base.yaml
+run_name: pilot5
+mix:
+  gecturk_label_ratio: 0.0
+  sources:
+    - {file: gecturk_train_v3, limit: 2400}
+    - {file: edge_train_12k, limit: 1200}
+    - {file: gpt_train_v3, limit: 1800}
+    - {file: organic_clean_v3, limit: 600}
+pilot:
+  eval_sets: [gecturk_dev_2k, gpt_dev, gpt_dev_clean, oscar_dev, oscar_dev_clean, edge_dev]   # yalnızca doğrulama setleri

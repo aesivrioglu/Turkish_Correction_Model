@@ -1,0 +1,5 @@
+# pilot5 ile aynı; tek fark learning rate (2e-4 yerine 1e-4). Hyperparameter seçimi yalnızca doğrulama setlerinde.
+inherits: pilot5.yaml
+run_name: pilot5_lr1e-4
+training:
+  learning_rate: 0.0001

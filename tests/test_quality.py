@@ -90,3 +90,28 @@ def test_good_pair_and_clean_filters():
     assert not is_good_clean("bugün hava çok güzel.", is_word)
     assert not is_good_clean("Bugün hava çok güzel", is_word)
     assert not is_good_clean("Çok güzel.", is_word)
+
+
+def test_align_words_groups_split_and_joined_words():
+    from trgec.quality import align_words
+
+    groups = align_words("Bu olanağıda sunar.", "Bu olanağı da sunar.")
+    assert ("olanağıda", "olanağı da", 0.01) in [(s, t, round(c, 2)) for s, t, c in groups]
+
+
+def test_word_rewrites_catches_word_swaps_inside_long_edits():
+    from trgec.quality import word_rewrites
+
+    # Gerçek düzeltmeler geçer (Türkçe karakter, bitişik/ayrı yazım, ses düşmesi).
+    assert word_rewrites("cok guzel bir gun gecti", "çok güzel bir gün geçti") == []
+    assert word_rewrites("Bunu kayıp ettiğimi sandım.", "Bunu kaybettiğimi sandım.") == []
+    # Başka bir kelimeye geçmek yakalanır.
+    assert word_rewrites("Yarın kuralım dedi.", "Yarın gönderelim dedi.") == [("kuralım", "gönderelim")]
+
+
+def test_changed_word_ratio():
+    from trgec.quality import changed_word_ratio
+
+    assert changed_word_ratio("Bu bir deneme.", "Bu bir deneme.") == 0.0
+    assert changed_word_ratio("cok guzel bir gun", "çok güzel bir gün") == 0.0  # iskelet aynı
+    assert changed_word_ratio("Bu olanağıda var dimi", "Bu olanağı da var değil mi") == 0.5

@@ -132,3 +132,55 @@ Asistan her dosyadan rastgele örnek okudu (tohum 11); kullanıcı doğrulamadı
 - **Öneri (karar kullanıcıda):** OSCAR'ı ana karışımdan çıkarmak, yerine 6.000 GPT GEC çifti eklemek. Bedeli: 15 kelimeden uzun organik cümle kalmaz; uzun cümleyi yalnızca GECTurk temsil eder. Araştırma sorusu 2'deki "OSCAR GEC" ifadesi de değişir.
 - **Müstehcen içerik** süzgeci kısmi: birkaç cümle kaldı. Demo verisi ve rapor örnekleri seçilirken dikkat edilmeli.
 - GPT GEC hedefleri cümle sonuna nokta ve araya virgül ekliyor; model noktalama eklemeye yatkın olabilir. Veri denemesinde bakılacak.
+
+## 8. Talimat ve veri denemesinin sonucu (pilot3 ve pilot4, 2026-12-02)
+
+Kaggle, 6.000 örnek, 1 tur, Mecellem. `pilot3` (`configs/pilot3_talimat.yaml`): `pilot2` ile aynı veri; tek fark GECTurk kayıtlarının yarısının "yalnızca düzelt" talimatı alması. `pilot4` (`configs/pilot4_veri.yaml`): aynı GECTurk, OSCAR yerine süzülmüş GPT GEC (2.250 hatalı + 750 hatasız). Her eğitim bir koşudur; farklı tohumla yinelenmedi. `pilot4` 4x4, `pilot3` 2x8 grupla eğitildi (bellek geri düşmesi); etkin grup ikisinde de 16.
+
+### 8.1 Skorlar (ERRANT-TR `cs`, P / R / F0.5; parantez içinde %95 güven aralığı)
+
+| Set | Talimat | pilot2 | pilot3 | pilot4 |
+| --- | --- | --- | --- | --- |
+| `gecturk_dev_2k` | düzelt ve etiketle | 91,1 / 80,1 / 88,7 (86,9–90,3) | 92,2 / 80,9 / 89,7 (88,2–91,0) | 88,9 / 77,6 / 86,4 (84,5–88,0) |
+| `gecturk_dev_2k` | yalnızca düzelt | 92,1 / 59,8 / 83,1 (81,2–84,9) | 92,6 / 79,5 / 89,7 (88,1–91,0) | 86,0 / 80,3 / 84,8 (82,9–86,5) |
+| `gpt_dev` | düzelt ve etiketle | ölçülmedi | 87,5 / 68,5 / 82,9 (80,8–84,8) | 87,8 / 78,6 / 85,8 (84,0–87,6) |
+| `gpt_dev` | yalnızca düzelt | ölçülmedi | 88,4 / 68,5 / 83,5 (81,6–85,5) | 87,6 / 81,4 / 86,3 (84,5–88,1) |
+| `oscar_dev` | düzelt ve etiketle | 78,7 / 80,8 / 79,1 (77,1–81,0) | 82,0 / 74,9 / 80,5 (78,6–82,3) | 65,5 / 81,3 / 68,1 (65,5–70,6) |
+| `oscar_dev` | yalnızca düzelt | 83,4 / 75,7 / 81,8 (79,8–83,4) | 82,9 / 73,8 / 80,9 (79,0–82,5) | 60,8 / 81,8 / 64,1 (61,4–66,6) |
+
+Hatasız cümlede değiştirilen oran (yalnızca düzelt): `gecturk_dev_2k` %1,5 → %2,6 → %4,2; `gpt_dev_clean` ölçülmedi → %5,2 → %8,0; `oscar_dev_clean` %22,4 → %26,8 → %60,4. `gpt_dev`, `pilot4`'ün eğitim verisiyle aynı kaynaktandır (test satırı eğitimde yoktur, ama aynı dağılım) ve `pilot4`'ü kayırır.
+
+### 8.2 Talimat denemesi: sonuç
+
+- **K9 bağlantısı koptu.** "Yalnızca düzelt" talimatında GECTurk F0.5 83,1'den 89,7'ye (R 59,8 → 79,5); "düzelt ve etiketle" talimatında 88,7 → 89,7 (aralıklar örtüşüyor, kayıp yok). Tam doğru cümle: 508 → 698 / 1.000.
+- **OSCAR'da fark yok** (81,8 → 80,9; aralıklar örtüşüyor), `oscar_dev_clean`'de "düzelt ve etiketle" ile değişiklik %41,2'den %27,2'ye indi.
+- **Bedel, kural listesi (iç analiz):** değişen hatalı cümlede liste P / R %84,6 / %72,2 → %84,0 / %60,0; eşleşenlerde doğru kural %62,8 → %46,6. Etiketli örnek 3.000'den yaklaşık 1.500'e indiği için. Ana eğitimde 24.000 GECTurk kaydının yaklaşık 12.000'i etiketli olacağı için bu bedel orada küçülebilir; ölçülmedi.
+
+### 8.3 Veri denemesi: sonuç
+
+GPT GEC `pilot4`'ü daha cesur yapıyor: organik hatanın daha çoğunu yakalıyor (`gpt_dev` R 68,5 → 81,4) ama daha çok gereksiz değişiklik yapıyor ve bu yalnızca OSCAR'ın kirli altından kaynaklanmıyor.
+
+**Gizli okuma** (asistan, kullanıcı doğrulamadı; değişiklik çokluğu hangi koşunun olduğunu ele verebilir, bu yüzden tam gizli sayılmaz; yalnızca ayrışan cümleler okundu, oranlar bütün sete taşınmaz): iki koşunun "yalnızca düzelt" çıktıları ayrıştığı cümlelerden rastgele seçildi, hangi çıktının hangi koşuya ait olduğu gizlendi. "Zarar": en az bir yanlış ya da gereksiz değişiklik yapılan cümle.
+
+| Set | Okunan | pilot4 daha iyi | pilot3 daha iyi | Eşit | Zarar, pilot3 | Zarar, pilot4 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `oscar_dev_clean` (ayrışan 136 cümle) | 40 | 27 | 5 | 8 | 3 | 11 |
+| `oscar_dev` (ayrışan 353 cümle) | 40 | 31 | 3 | 6 | 4 | 12 |
+| `gecturk_dev_2k` (ayrışan 251 cümle) | 45 | 18 | 21 | 6 | 3 | 23 |
+
+- OSCAR'daki "daha iyi" çoğunluğu, kirli altının saymadığı gerçek düzeltmelerden gelir (`sekilde → şekilde`, `yIlIn → yılın`); altınla tam eşleşme 160 → 108 bu yüzden yanıltıcıdır. Ama `pilot4`'ün zararı iki OSCAR setinde yaklaşık üç kat.
+- **GECTurk'te zarar gerçek:** `pilot4`'ün yanlış ekleri arasında `oluncada → olunca`, `denizede → denizde`, `kayıp ettiğimi → kaybettim`, `miki → mi?`, `Sıtelyo → Sıtlıyo`, `tıkan → tıkayan` var. Doğru ekleri de var (`Bir çok → Birçok`, `Kimbilir → Kim bilir`). `gecturk_dev_2k`'de altında olmayan harf düzeyindeki değişiklik 62'den 142'ye çıktı (iç sayım).
+- Hatasız cümlelerdeki yanlış değişiklik (okuma): `gecturk_dev_2k` yaklaşık 8 → 13 / 1.000; `gpt_dev_clean` yaklaşık 3 → 6–8 / 250. Oran hâlâ düşük.
+- Kural listesi `pilot4`'te daha zayıf: P / R %73,3 / %53,0, doğru kural %35,1.
+
+### 8.4 Olası nedenler
+
+- **Değişiklik yoğunluğu:** hatalı cümlede değişen sözcük oranı GPT GEC'te %39, OSCAR'da %16, GECTurk'te %12 (`gpt_dev` %38). Model eğitimde gördüğü yoğunlukta değiştirmeye alışıyor.
+- **Süzgecin kaçırdığı yeniden yazmalar:** `trgec.quality.rewrites` değişiklikleri blok olarak karşılaştırıyor; uzun bir blokta `cesidini → türünü` ya da `Antep → Gaziantep` gözden kaçıyor. Sözcük sözcük hizalanınca (harf iskeleti uzaklığı > 0,4) `gpt_train_24k`'nin %4,3'ü (1.029 kayıt) reddediliyor; OSCAR'da %0,2. Bazıları yanlış alarm (`baız → bazı`), bu yüzden kısa sözcük ve yer değişen harf istisnası gerekir. Oran düşük olduğu için zararın tamamını açıklamaz.
+- Düşük yoğunluklu kayıt yeterli: en çok 2 sözcük değişen 7.923, en çok 3 sözcük değişen 11.905 kayıt var (24.000'de).
+
+### 8.5 Öneri (karar kullanıcıda)
+
+1. **K9:** GECTurk'ün yarısı "yalnızca düzelt" talimatı alır; bu oran D1 ve D2 için korunur.
+2. **Veri:** GPT GEC bu haliyle ana karışıma girmesin. Önce düşük yoğunluklu ve sözcük düzeyinde süzülmüş sürümle kısa bir deneme (`pilot5`) yapılsın; ölçü `gecturk_dev_2k` ve `gpt_dev` birlikte, ayrıca yukarıdaki gizli okuma. OSCAR hâlâ dışarıda kalır (7.1).
+

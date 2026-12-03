@@ -79,6 +79,52 @@ def stratified_sample(
     return [examples[i] for i in picked]
 
 
+def capped_sample(
+    examples: Sequence[dict[str, Any]],
+    n_total: int,
+    clean_ratio: float = 0.5,
+    max_per_rule: int = 2500,
+    seed: int = 42,
+    rules_key: str = "rules",
+) -> list[dict[str, Any]]:
+    """Kural başına üst sınırlı alt küme (üçüncü karışım, rapor 05).
+
+    stratified_sample yalnızca alt sınır koyar; geri kalanı rastgele doldurduğu için en sık
+    kural (GECTurk'te rule_6, hatalı cümlelerin yarısından çoğu) alt kümede de baskın kalır.
+    Burada hatalı cümleler, içerdikleri en nadir kuralın havuzdaki sıklığına göre sıralanır
+    (nadir önce; eşitler kendi içinde rastgele). Bir cümle, kurallarından hiçbiri üst sınıra
+    ulaşmamışsa alınır. Böylece nadir kuralların hepsi gelir, sık kurallar sınırda durur.
+    Üst sınır yüzünden kota dolmazsa kalan cümlelerden rastgele tamamlanır.
+    """
+    if not 0.0 <= clean_ratio <= 1.0:
+        raise ValueError("clean_ratio 0 ile 1 arasında olmalı")
+    rng = random.Random(seed)
+    clean = [i for i, ex in enumerate(examples) if not ex[rules_key]]
+    dirty = [i for i, ex in enumerate(examples) if ex[rules_key]]
+    n_clean = min(len(clean), round(n_total * clean_ratio))
+    n_dirty = min(len(dirty), n_total - n_clean)
+
+    frequency = rule_counts([examples[i] for i in dirty], rules_key)
+    rng.shuffle(dirty)
+    dirty.sort(key=lambda i: min(frequency[r] for r in examples[i][rules_key]))  # sıralama kararlı: rastgelelik korunur
+
+    counts: Counter = Counter()
+    chosen: list[int] = []
+    skipped: list[int] = []
+    for i in dirty:
+        rules = set(examples[i][rules_key])
+        if len(chosen) < n_dirty and all(counts[r] < max_per_rule for r in rules):
+            chosen.append(i)
+            counts.update(rules)
+        else:
+            skipped.append(i)
+    chosen += skipped[: max(0, n_dirty - len(chosen))]
+
+    picked = chosen + rng.sample(clean, n_clean)
+    rng.shuffle(picked)
+    return [examples[i] for i in picked]
+
+
 class Reservoir:
     """Bir akıştan, tamamını bellekte tutmadan k öğelik rastgele örnek seçer.
 

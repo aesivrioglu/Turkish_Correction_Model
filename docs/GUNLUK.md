@@ -13,6 +13,61 @@ Kayıt biçimi:
 - Sıradaki adım:
 ```
 
+## 2026-12-03, görev 03b (uç durum verisi ve üçüncü karışım)
+
+- Yapılan:
+  - Kullanıcı uç durumların güncel TDK kılavuzuna göre denetimini asistana bıraktı; ardından eğitime geçilmesini istedi.
+  - TDK'nin "Yazım Kuralları" sayfaları okundu (kesme işareti, büyük harf, ki, mi, sayılar, kısaltmalar, ünlü uyumu, ek-fiil, ile, birleşik kelimeler). Kelime listeleri sozluk.gov.tr ile doğrulandı.
+  - Yeni kod:
+    - `src/trgec/edgecases.py`: TDK normalleştirme ve 13 kategorili hata üretimi;
+    - `quality.align_words`, `word_rewrites`, `changed_word_ratio`, `edit_profile`: sözcük düzeyinde süzgeç;
+    - `sampling.capped_sample`;
+    - `modeling.count_parameters`: 4-bit katmanlar gerçek boyutuyla sayılıyor;
+    - `prepare_data --step sample_v3 | edge_v3 | leakage_v3`;
+    - `scripts/summarize_edge.py`.
+  - Yapılandırmalar: `pilot5.yaml`, `pilot5_lr.yaml` (learning rate 1e-4), `d1_v3.yaml`, `d2_v3.yaml`.
+  - Üretilen örnekler okundu; 7 sorun bulunup düzeltildi (rapor 05, 11.2).
+  - Duman testi: `train.py --config configs/pilot5.yaml --smoke-test` geçti; `edge_dev` üzerinde tahmin çalıştı. `pytest -q`: 186 geçti.
+- Ölçülen:
+  - Hedeflerin TDK'ye uyumu: kurum adında kesme GECTurk'te 833'e 43, dil adında 50'ye 51 (rapor 05, 10.3).
+  - Setler: GECTurk v3 24.000 (534 hedef normalleştirildi), uç durum 11.998 (9.000 hatalı + 2.998 dokunulmaz), GPT GEC v3 18.000 (19.759 incelendi, 1.759 elendi), organik hatasız 6.000, `edge_dev` 540. Sızıntı yok.
+  - GECTurk'te `rule_6` 5.429'dan 2.500'e indi; `rule_11`, `rule_22`, `rule_23` 1.800–2.200'e çıktı. de/da kuralları yarıya indi, pilot5'te izlenecek.
+- Karar ya da değişiklik:
+  - **K31:** eğitim hedefleri TDK'ye göre normalleştirilir.
+  - K30'da D1 maddesi kapandı: uç durum verisi D1'e de girer.
+  - K10 notu: v3'te kural başına üst sınır.
+- Sorun ya da açık soru:
+  - `edge_dev`'i kullanıcı okumadı; altın doğrulanmadı.
+  - Normalleştirme `gecturk_dev_2k` altınından 36 cümlede ayrılıyor; TDK'ye uyan düzeltme orada yanlış pozitif sayılır.
+  - Kod GitHub'a gönderilmeden Kaggle koşusu başlayamaz (not defteri depoyu klonluyor); commit ve push kullanıcı onayı bekliyor.
+- Sıradaki adım: Onaydan sonra commit, push, Kaggle veri setinin yeni sürümü ve pilot5 (iki kol). Sonuçlar gelince skorlama, `summarize_edge.py` ve Kapı B maddeleri.
+
+## 2026-12-02, görev 03 (talimat ve veri denemesi)
+
+- Yapılan:
+  - Kaggle koşusu (`trgec-pilot` v6) hatasız bitti (01:35). `pilot3` ve `pilot4`'ün tahminleri indirildi, ERRANT-TR ile skorlandı, pilot2 ile karşılaştırıldı.
+  - İki koşunun ayrıştığı cümlelerden 125'i, hangi çıktının hangi koşuya ait olduğu gizlenerek okundu (asistan). Rapor: `raporlar/04_veri_kalitesi.md`, bölüm 8.
+- Ölçülen:
+  - Talimat denemesi tuttu: GECTurk, "yalnızca düzelt" F0.5 83,1 → 89,7; "düzelt ve etiketle" 88,7 → 89,7. Bedel: eşleşenlerde doğru kural %62,8 → %46,6.
+  - Veri denemesi: GPT GEC'li `pilot4` `gpt_dev`'de önde (R 68,5 → 81,4), `gecturk_dev_2k` ve `oscar_dev`'de geride. Gizli okumada `pilot4` organik setlerde daha iyi ama zararı üç kat; GECTurk'te zarar 23'e karşı 3 (45 cümle). OSCAR'ın altını kirli, tam eşleşme sayısı yanıltıcı.
+  - GPT GEC hatalı cümlede sözcüklerin %39'unu değiştiriyor (OSCAR %16, GECTurk %12); sözcük düzeyindeki süzgeç `gpt_train_24k`'nin %4,3'ünü reddediyor.
+  - Etiketin eğitim maliyeti (GECTurk 24.000, Mecellem tokenizer'ı): örnek başına ortalama toplam 170 → 116 token; 512'yi aşan örnek 10 → 3. Ana karışımda kabaca %10 eğitim süresi.
+  - Çok cümleli girdi: eğitim verisinin %99'u tek cümle (2+ cümle: GECTurk %0,8, GPT GEC %1,1, OSCAR %3,0). `oscar_dev`'de 19 çok cümleli kayıtta skor tek cümleyle benzer (pilot3: 80,8 / 81,0 / 83,9), ama örnek az. Çıktı sınırı 256 token, OSCAR metninde yaklaşık 98 kelime.
+  - `run_meta.json` toplam parametreyi 1,03 milyar yazıyor; 4-bit katmanlar yarım sayılıyor, gerçek 1,72 milyar. Eğitilen 17.432.576 (%1) doğru. K26 tablosu için düzeltilmeli.
+- Karar ya da değişiklik:
+  - K9 notundaki koşul (deneme tutarsa oran korunur) sağlandı.
+  - **K29:** kural etiketi modelden çıkarıldı; model yalnızca düzeltir (kullanıcı kararı).
+  - **K30:** Türkçe uç durumlar için kurala dayalı sentetik hata verisi, doğru uç durum cümleleri ve uç durum doğrulama seti eğitimden önce ana karışıma girer; K25'in ilk tekniği buraya taşındı (kullanıcı kararı).
+  - `00_PROJE_OZETI.md` ve `CLAUDE.md` proje tanımı bu iki karara göre güncellendi.
+- Sorun ya da açık soru:
+  - Okuma yalnızca asistanın; kullanıcı doğrulamadı. Kullanıcı `outputs/okuma_gpt_dev_100.csv` ile 100 cümleyi okuyacak.
+  - D1'in rolü: kullanıcı kararı asistana bıraktı; uç durum verisi D1'e de girer (K30'a işlendi).
+  - Uç durum planı: rapor 05 ve görev 03b yazıldı. Ölçümler: GECTurk'ün 25 kuralı örneklerle çıkarıldı; 11 uç durum kategorisinin hepsinde kullanılmayan GECTurk havuzunda yüzlerce taşıyıcı cümle var. Düzeltme işareti kaynaklarda tutarsız (GECTurk `milli` 379 / `millî` 18; organik doğrulama altınlarında hiç yok). Zemberek ek uyumu ve klavye hatasını ayırt ediyor (`saata`, `herkez`, `kitapda` geçersiz), ama `yanlız`, `orjinal`, `şöför` gibi yaygın yanlışları geçerli sayıyor. Öneriler (karışım, düzeltme işareti, damıtmanın şimdilik kullanılmaması) onay bekliyor.
+  - Paragraf girdisi: öneri, eğitime dokunmadan inference'ta Zemberek'in cümle bölücüsüyle (`TurkishSentenceExtractor`, kurulu, `Dr.`, `3.`, `10.30` örneklerini doğru böldü) cümle cümle düzeltmek. Kullanıcı onaylamadı.
+  - Demoda kural açıklaması (K29, açık).
+  - OSCAR'ın karışımdan çıkması, epoch sayısı (öneri 2) ve `max_len` (öneri 512) Kapı B'de kesinleşecek.
+- Sıradaki adım: Rapor 05'teki önerinin onayı; ardından görev 03b, adım 1–2 (taşıyıcı havuzu ve `trgec.edgecases`).
+
 ## 2026-12-01, görev 03 (Kapı B hazırlığı: veri denetimi ve talimat denemesi)
 
 - Yapılan:

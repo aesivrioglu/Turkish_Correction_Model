@@ -4,7 +4,7 @@ Bu dosya Claude Code'un her oturumda okuduğu proje belleğidir. Kısa tutulur; 
 
 ## Proje
 
-Türkçe metindeki yazım ve dilbilgisi hatalarını bulan, düzelten ve ihlal edilen TDK kuralını gösteren bir model ile demo. Üniversite bitirme (capstone) projesi; tek kişi yürütüyor.
+Türkçe metindeki yazım ve dilbilgisi hatalarını, uç durumlar dahil, bulup düzelten bir model ile demo. Kural etiketi 2026-12-02'de modelden çıkarıldı (K29); model yalnızca düzeltilmiş cümleyi üretir. Üniversite bitirme (capstone) projesi; tek kişi yürütüyor.
 
 Hedef: Türkçe yazım hatalarını düzelten, hafif (yaklaşık 0,2–2,4B parametre) ve iyi genellenen bir model. Üç gerçek test seti hedef değil, genellenebilirliğin ölçüsüdür.
 
@@ -60,4 +60,4 @@ tests/         pytest testleri
 
 ## Durum
 
-Güncel durum ve sıradaki adım için `docs/GUNLUK.md` dosyasının en üstündeki kayda bak. Görev 01'de yalnızca kullanıcının elle kontrolü kaldı; Kapı A geçildi (2026-11-23). Görev 03'te sekiz adayın pilotu yapıldı (`docs/raporlar/03_pilot.md`, 2026-11-24); öne çıkan iki aday Mecellem ve Kumru-2B. İkinci aşama pilot yapıldı (aynı rapor, bölüm 10, 2026-11-25): 6.000 örnekle Mecellem önde, Mecellem'in durma düzeltmesi çalışıyor, K21 (c) tetiklenmedi. Ana model Mecellem seçildi (2026-12-01). OSCAR hedeflerinin kirli olduğu ölçüldü, ikinci veri karışımı hazırlandı (K28, `docs/raporlar/04_veri_kalitesi.md`). Kapı B henüz kapatılmadı; sıradaki iş talimat ve veri denemeleri (`configs/pilot3_talimat.yaml`, `configs/pilot4_veri.yaml`).
+Güncel durum ve sıradaki adım için `docs/GUNLUK.md` dosyasının en üstündeki kayda bak. Görev 01'de yalnızca kullanıcının elle kontrolü kaldı; Kapı A geçildi (2026-11-23). Görev 03'te sekiz adayın pilotu yapıldı (`docs/raporlar/03_pilot.md`, 2026-11-24); öne çıkan iki aday Mecellem ve Kumru-2B. İkinci aşama pilot yapıldı (aynı rapor, bölüm 10, 2026-11-25): 6.000 örnekle Mecellem önde, Mecellem'in durma düzeltmesi çalışıyor, K21 (c) tetiklenmedi. Ana model Mecellem seçildi (2026-12-01). OSCAR hedeflerinin kirli olduğu ölçüldü, ikinci veri karışımı hazırlandı (K28, `docs/raporlar/04_veri_kalitesi.md`). Talimat ve veri denemeleri yapıldı (pilot3, pilot4; rapor 04, bölüm 8). 2026-12-02: kural etiketi çıkarıldı (K29), Türkçe uç durumlar için sentetik hata verisi eğitimden önce ana karışıma girecek (K30). 2026-12-03: uç durumlar TDK kılavuzuyla denetlendi, hedefler TDK'ye göre normalleştirildi (K31), üçüncü karışım üretildi (rapor 05, bölüm 11). Kapı B henüz kapatılmadı; sıradaki iş pilot5 (görev 03b, adım 7).

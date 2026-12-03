@@ -2,7 +2,7 @@
 
 ## Amaç
 
-Türkçe metindeki yazım ve dilbilgisi hatalarını bulan, düzelten ve hangi TDK kuralına aykırı olduğunu gösteren, **hafif ve iyi genellenen** bir model ile web demosu geliştirmek.
+Türkçe metindeki yazım ve dilbilgisi hatalarını, uç durumlar dahil, bulup düzelten **hafif ve iyi genellenen** bir model ile web demosu geliştirmek. Kural etiketi 2026-12-02'de modelden çıkarıldı (K29); model yalnızca düzeltilmiş cümleyi üretir.
 
 "Hafif" büyük LLM'lere göredir: yaklaşık 0,2–2,4 milyar parametreli açık modeller, 4-bit nicemleme ve LoRA ile ücretsiz bir T4'te ince ayarlanır. "İyi genellenen" ise ölçülerek söylenir: model, eğitimde hiç görmediği alanlarda sınanır (2026-11-23, K1 ve K3 notları).
 
@@ -34,14 +34,14 @@ Değerler F0.5'tir ve yayımlanmış çalışmalardan alınmıştır (bkz. `05_K
 
 ## Yöntem, tek paragrafta
 
-Sekiz hafif aday (0,18 ile 2,38 milyar parametre arası) kısa bir eğitimle kıyaslanır ve biri ana model seçilir. Ana model QLoRA ile iki kez eğitilir: D1 yalnızca GECTurk alt kümesiyle, D2 aynı alt küme artı OSCAR GEC alt kümesiyle (9.000 hatalı ve 3.000 hatasız organik cümle; K27). Ardından sınırlı bir keşif fazında en fazla üç teknik (sentetik gürültü ekleme, boyut merdiveni, nicemleme kıyası ya da üçüncü veri karışımı) yalnızca doğrulama setlerinde denenir; en iyi yapılandırma test setlerinde bir kez ölçülür (K25). Model düzeltilmiş cümleyi ve her düzeltmenin kural etiketini üretir. Açıklama, kural etiketine bağlı sabit bir kural kartından gelir; model açıklama metni üretmez. Çıktı cümleyi fazla değiştirdiyse bir emniyet kemeri orijinal cümleyi korur.
+Sekiz hafif aday (0,18 ile 2,38 milyar parametre arası) kısa bir eğitimle kıyaslanır ve biri ana model seçilir. Ana model QLoRA ile iki kez eğitilir: D1 yalnızca GECTurk alt kümesiyle, D2 aynı alt küme artı OSCAR GEC alt kümesiyle (9.000 hatalı ve 3.000 hatasız organik cümle; K27). Ardından sınırlı bir keşif fazında en fazla üç teknik (sentetik gürültü ekleme, boyut merdiveni, nicemleme kıyası ya da üçüncü veri karışımı) yalnızca doğrulama setlerinde denenir; en iyi yapılandırma test setlerinde bir kez ölçülür (K25). Model yalnızca düzeltilmiş cümleyi üretir (K29). Türkçe uç durumlar için kurala dayalı sentetik hata verisi ana karışıma girer (K30). Demoda kural açıklaması gösterilecekse modelden sonra çalışan kurala dayalı ayrı bir adımdan gelir; bu henüz kararlaştırılmadı. (2026-12-02 notu: D1 ve D2'nin güncel içeriği K28 ve K30'dadır.) Çıktı cümleyi fazla değiştirdiyse bir emniyet kemeri orijinal cümleyi korur.
 
 ## Teslim edilecekler
 
 - Eğitilmiş LoRA adaptörleri (Hugging Face Hub)
 - Eğitim ve değerlendirme kodu (bu depo)
 - Üç sette karşılaştırma ve kural bazında analiz içeren rapor
-- Hataların altını çizip kural kartını gösteren Gradio demosu
+- Hataların altını çizen Gradio demosu (kural kartı K29 ile açık)
 
 ## Başarı ölçütleri (danışmanla netleştirilecek)
 

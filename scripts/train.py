@@ -112,10 +112,10 @@ def load_model(model_id: str, training: dict, smoke: bool):
 
 
 def count_parameters(model) -> tuple[int, int]:
-    """(öğrenen parametre sayısı, toplam parametre sayısı)."""
-    trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
-    total = sum(p.numel() for p in model.parameters())
-    return trainable, total
+    """(öğrenen parametre sayısı, toplam parametre sayısı); 4-bit katmanlar gerçek boyutuyla (trgec.modeling)."""
+    from trgec.modeling import count_parameters as _count
+
+    return _count(model)
 
 
 def make_monitor():

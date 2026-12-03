@@ -105,3 +105,23 @@ def test_mix_with_clean_rejects_bad_input():
         mix_with_clean(["e"], ["c"], n_total=4, clean_ratio=0.5)
     with pytest.raises(ValueError):
         mix_with_clean(["e"], ["c"], n_total=2, clean_ratio=1.5)
+
+
+def test_capped_sample_limits_frequent_rules_and_keeps_rare_ones():
+    from trgec.sampling import capped_sample, rule_counts
+
+    examples = (
+        [{"id": f"a{i}", "rules": ["sik"]} for i in range(100)]
+        + [{"id": f"b{i}", "rules": ["nadir"]} for i in range(5)]
+        + [{"id": f"c{i}", "rules": ["orta"]} for i in range(30)]
+        + [{"id": f"d{i}", "rules": []} for i in range(100)]
+    )
+    subset = capped_sample(examples, n_total=60, clean_ratio=0.5, max_per_rule=12, seed=1)
+    counts = rule_counts(subset)
+    assert len(subset) == 60
+    assert counts["nadir"] == 5            # nadir kuralın hepsi
+    # İkisi de sınırda (12); kota 30 olduğu için kalan 1 cümle ikisinden birinden rastgele tamamlanır.
+    assert min(counts["orta"], counts["sik"]) == 12 and counts["orta"] + counts["sik"] == 25
+    assert sum(1 for ex in subset if not ex["rules"]) == 30
+    # Aynı tohum aynı sonucu verir.
+    assert [ex["id"] for ex in subset] == [ex["id"] for ex in capped_sample(examples, 60, 0.5, 12, seed=1)]

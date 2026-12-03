@@ -8,6 +8,29 @@ from __future__ import annotations
 from typing import Any
 
 
+def parameter_count(param: Any) -> int:
+    """Bir parametre tensörünün temsil ettiği gerçek ağırlık sayısı.
+
+    4-bit (bitsandbytes) nicemlenmiş bir katmanda iki ağırlık bir bayta paketlenir;
+    tensörün numel() değeri bu yüzden gerçek sayının yarısıdır. Böyle tensörler
+    özgün biçimi quant_state.shape içinde taşır; varsa o kullanılır.
+    """
+    shape = getattr(getattr(param, "quant_state", None), "shape", None)
+    if shape is not None:
+        count = 1
+        for size in shape:
+            count *= int(size)
+        return count
+    return int(param.numel())
+
+
+def count_parameters(model: Any) -> tuple[int, int]:
+    """(öğrenen parametre sayısı, toplam parametre sayısı); 4-bit katmanlar gerçek boyutuyla sayılır."""
+    trainable = sum(parameter_count(p) for p in model.parameters() if p.requires_grad)
+    total = sum(parameter_count(p) for p in model.parameters())
+    return trainable, total
+
+
 def restore_tied_output_layer(model: Any) -> bool:
     """Çıktı katmanı boş (tamamı sıfır) yüklenmişse onu gömme katmanına bağlar.
 

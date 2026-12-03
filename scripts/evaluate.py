@@ -41,6 +41,11 @@ TESTSETS = {
     "oscar_dev_clean": {"file": "oscar_dev_clean.jsonl", "official_m2": None},
     "gpt_dev": {"file": "gpt_dev.jsonl", "official_m2": None},
     "gpt_dev_clean": {"file": "gpt_dev_clean.jsonl", "official_m2": None},
+    # Üçüncü karışım (rapor 05): uç durum doğrulama seti ve altını TDK'ye normalleştirilmiş kopyalar (ikincil ölçüm).
+    "edge_dev": {"file": "edge_dev.jsonl", "official_m2": None},
+    "gecturk_dev_2k_tdk": {"file": "gecturk_dev_2k_tdk.jsonl", "official_m2": None},
+    "gpt_dev_tdk": {"file": "gpt_dev_tdk.jsonl", "official_m2": None},
+    "oscar_dev_tdk": {"file": "oscar_dev_tdk.jsonl", "official_m2": None},
 }
 NOT_READY = ("gecturk_dev",)
 PROGRESS_EVERY = 300

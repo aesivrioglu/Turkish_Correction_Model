@@ -93,6 +93,8 @@ Yeni bedel: aktif çalışma tahmini 72 saatten 90–100 saate, GPU 10 saatten 2
 - **Neden:** 25 kuralın sıklığı çok dengesiz. Rastgele 12 bin cümlelik örneklemde nadir kurallardan birkaç örnek kalır ve model o kuralları öğrenemez.
 - **Bedel:** Alt kümedeki kural dağılımı gerçek dağılımdan biraz sapar.
 
+**2026-12-03 notu (rapor 05, onaylanan plan):** Üçüncü karışımda kural etiketi olmadığı için GECTurk alt kümesi `sampling.capped_sample` ile seçilir: hatalı cümleler en nadir kurallarına göre sıralanır, her kural en çok 2.500 cümleyle sınırlanır, nadir kuralların hepsi alınır. Hatasız oran %50 kalır.
+
 ### K11. Token sınırı ölçülerek konur
 
 - **Karar:** `max_len` tahminle değil, seçilen modelin tokenizer'ıyla ölçülen uzunlukların %95'lik dilimine göre belirlenir (`trgec.lengths.suggest_max_len`).
@@ -226,6 +228,8 @@ Tarih: 2026-11-23 (kullanıcı onayıyla).
 - **Neden:** İlk plandaki teknikler dürüst ölçmek ve güvenli eğitmek içindi; modeli daha genellenebilir yapan tek kaldıraç D2'deki organik veriydi. Hedef "hafif ve iyi genellenen düzeltici" olunca bu boşluk doldurulmalı. Sınır (üç teknik, yalnızca doğrulama seti) kapsamın yeniden dağılmasını ve test setine göre ayar yapmayı önler.
 - **Bedel:** Tahminen 7–12 GPU saati ve 10–15 saat ek çalışma. Film yorumu ve tweet alanı için doğrulama verisi olmadığından (K16) keşif yalnızca iki doğrulama setiyle yönlendirilir.
 
+**2026-12-02 notu (kullanıcı kararı):** Birinci teknik (sentetik gürültü) K30 ile ana karışıma taşındı; GPT GEC maddesi K28 ile düşmüştü. Kalan liste Kapı B'de yeniden yazılır.
+
 ### K26. Verimlilik ve genellenebilirlik ölçümleri
 
 Tarih: 2026-11-23 (kullanıcı onayıyla).
@@ -253,3 +257,52 @@ Tarih: 2026-12-01 (kullanıcı, önerilen karışımın hazırlanmasını onayla
 - **Etkilenen kararlar:** K5 (D2'nin içeriği), K6 (24.000 yerine 60.000 örnek), K10 (GECTurk 24.000), K16 (organik doğrulama seti), K25 (GPT GEC keşif maddesi olmaktan çıkar), K27 (hatasız örneğin kaynağı).
 - **Kapı B'de kesinleşecekler:** OSCAR'ın karışımda kalıp kalmayacağı, tur sayısı (öneri 2), `max_len` (öneri 512). Araştırma sorusu 2'deki "OSCAR GEC" ifadesi ve danışmana bildirim de o zaman güncellenir.
 - **Bedel:** Organik cümleler kısa (en uzun 15 kelime). GPT GEC hedefleri bir dil modelinin çıktısıdır: bazıları cümleyi yeniden yazıyor ve süzgeç hepsini yakalamıyor. D2'nin hatasız oranı %37,5'ten %30'a iner. İlk pilotların OSCAR skorlarıyla doğrudan kıyas yalnızca `oscar_dev` üzerinden yapılabilir.
+
+### K29. Kural etiketi modelden çıkarılır
+
+Tarih: 2026-12-02 (kullanıcı kararı).
+
+- **Karar:** Model yalnızca düzeltilmiş cümleyi üretir. D1 ve D2 "yalnızca düzelt" talimatıyla eğitilir (`mix.gecturk_label_ratio: 0`); skorlar ve demo aynı talimatla alınır. "Düzelt ve etiketle" kodu silinmez, pilot sonuçlarının yeniden üretilebilmesi için kalır.
+- **Neden:**
+  - pilot3'te etiketli eğitim düzeltmeye katkı yapmadı: GECTurk F0.5 iki talimatta da 89,7; `oscar_dev` 80,5 ve 80,9 (`raporlar/04_veri_kalitesi.md`, 8.2).
+  - Modelin kural etiketi zayıf: eşleşen düzeltmelerde doğru kural %46,6. Kullanıcıya yanlış kural göstermek K13'ün "model uydurmasın" gerekçesine ters.
+  - Organik verinin (GPT GEC, OSCAR) kural etiketi yok.
+  - Etiket eğitimde örnek başına yaklaşık 54 token ekliyordu (GECTurk 24.000, Mecellem tokenizer'ı: ortalama 170 → 116 token). Ana karışımda bu kabaca %10 eğitim süresidir. Uzun cümleler için sınır değildi: 512 tokenı aşan örnek etiketle 10, etiketsiz 3.
+- **Etkilenen kararlar:** K8 (çıktı biçimi artık yalnızca cümle), K9 (iki talimat), K13 (kural kartı), proje tanımı (`00_PROJE_OZETI.md`, `CLAUDE.md`).
+- **Sürenler:** Kural bazında analiz sürer: GECTurk'ün altın düzenlemelerinin kuralı belli olduğu için modelin her kuraldaki recall'u etiket olmadan ölçülür.
+- **Açık:** Demoda kural açıklaması gösterilecekse modelden sonra çalışan kurala dayalı ayrı bir adım önerildi (fark çıkarma, ERRANT-TR türü ya da desen kuralı, sabit açıklama kartı; doğruluğu GECTurk dev'in altın kurallarıyla ölçülür). Kullanıcı henüz seçmedi.
+- **Bedel:** "İhlal edilen kuralı gösterme" özelliği modelden çıkar; danışmana bildirilmeli. Etiketsiz yapılandırma (oran 0) henüz koşturulmadı; ilk ölçüm `pilot5`'te.
+
+### K30. Uç durum verisi ana karışıma girer
+
+Tarih: 2026-12-02 (kullanıcı kararı).
+
+- **Karar:** Türkçe yazım kurallarının uç durumları için kurala dayalı sentetik hata üretimi eğitimden önce hazırlanır ve ana karışıma girer. Üç parça:
+  1. Temiz cümleye kurala göre hata eklenmiş örnekler (hedef kesin temiz).
+  2. Dokunulmaması gereken doğru uç durum cümleleri (hatasız örnek; ör. `evdeki`, `Ankara'da da`, `isminde`).
+  3. Eğitim üretiminden ayrı cümlelerden bir uç durum doğrulama seti; sonuç kural bazında raporlanır.
+
+  K25'in ilk tekniği (sentetik gürültü) böylece keşif fazından çıkar. Keşif listesi Kapı B'de yeniden yazılır.
+- **Neden:** Kullanıcının hedefi uç durumlarda bile kuralı doğru uygulayan bir model. Organik hedefler kirli ve bazen kurala aykırı (OSCAR'da bulunma ekini ayıran yanlış düzeltmeler: `isiminde → isimin de`; `raporlar/04_veri_kalitesi.md`, 7.1). GECTurk'ün kural dağılımı çok dengesiz (`rule_6` 21.875 cümle, `rule_19` 3). Hatayı kendimiz eklediğimizde doğru cevap kesindir.
+- **D1 (2026-12-02, kullanıcı kararı asistana bıraktı):** Uç durum verisi D1'e de girer ve taşıyıcılar yalnızca GECTurk'ten alınır. İkisi de sentetik olduğu için D1 ile D2 arasındaki tek fark organik veri kalır; AS2'nin kıyası temiz olur.
+- **Öneri, onay bekliyor:** Kategoriler, sayılar, karışım (D1 36.000, D2 60.000), düzeltme işaretinin dışarıda bırakılması ve damıtmanın şimdilik kullanılmaması: `raporlar/05_uc_durum_verisi.md`; adımlar `gorevler/03b_uc_durum_verisi.md`.
+- **Bedel:** Yaklaşık 3–4 günlük ek iş; Kapı B ve H3 takvimi kayar. Sentetik hatalar gerçek hata dağılımını temsil etmeyebilir: oran sınırlı tutulur ve bütün doğrulama setlerinde yanlış düzeltme izlenir. Uç durum cümleleri test setlerine bakılarak seçilmez ve sızıntı taramasından geçer.
+
+### K31. Eğitim hedefleri TDK'ye göre normalleştirilir
+
+Tarih: 2026-12-03. Kullanıcı uç durumların güncel TDK kılavuzuna göre denetimini asistana bıraktı ("Sana bıraktım o kısmı"). Ayrıntı: `raporlar/05_uc_durum_verisi.md`, bölüm 10.
+
+- **Karar:** Bütün eğitim hedefleri (GECTurk, GPT GEC, organik hatasız, uç durum taşıyıcıları) `trgec.edgecases.tdk_normalize` ile normalleştirilir. Yalnızca bağlama bakmadan kesin söylenebilen aykırılıklar düzeltilir:
+  - kurum adına, dil adına ve özel ada gelen yapım ya da çokluk ekinde kesme (`Bakanlığı'nın`, `Türkçe'de`, `Ankara'lı`);
+  - ayrı yazılması gerekenlerin bitişik yazılması (`herşey`, `yurtdışı`);
+  - sayı ve ünlüsüz kısaltmaya gelen ekin okunuşa uymaması (`2023'de`, `TDK'nın`);
+  - sıra sayısında nokta ile ekin birlikte kullanılması (`2.'nci`);
+  - `dünki`, `tabi ki` ve sözlükle doğrulanmış sık yanlışlar.
+
+  Resmî doğrulama altınları değişmez; normalleştirilmiş kopyaları (`*_tdk`) yalnızca ikincil ölçümdür.
+- **Neden:** Hedefler TDK'ye uymazsa uç durum verisiyle çelişir. Örneğin kurum adındaki kesme GECTurk hedeflerinde TDK'ye uygun biçimden 20 kat sık (833'e 43); model aynı yapıyı bir yerde doğru, bir yerde yanlış diye görür.
+- **Bilinçli dışarıda:**
+  - Düzeltme işareti: kılavuzda zorunlu, ama organik altınlar hiç kullanmıyor (rapor 05, bölüm 3).
+  - Bağlama bağlı de/da.
+  - Ayrı da bitişik de yazılabilen `ile`, `idi`, `imiş`, `ise`, `iken`.
+- **Bedel:** `gecturk_dev_2k` altınında bu kurallara aykırı yaklaşık 18 yer var; TDK'ye uyan model orada yanlış pozitif alır (precision'da yaklaşık 1 puan). Test setlerindeki etkisi bilinmiyor; sınırlılık olarak raporlanır.

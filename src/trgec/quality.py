@@ -119,6 +119,98 @@ def rewrites(source: str, target: str, min_similarity: float = 0.7) -> list[tupl
     return found
 
 
+@lru_cache(maxsize=200_000)
+def _word_skeleton(word: str) -> str:
+    return _skeleton((word,))
+
+
+@lru_cache(maxsize=200_000)
+def _distance(a: str, b: str) -> float:
+    """Normalleştirilmiş harf uzaklığı (Levenshtein / uzun olanın boyu): 0 aynı, 1 tamamen farklı."""
+    if a == b:
+        return 0.0
+    previous = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        current = [i]
+        for j, cb in enumerate(b, 1):
+            current.append(min(previous[j] + 1, current[-1] + 1, previous[j - 1] + (ca != cb)))
+        previous = current
+    return previous[-1] / max(len(a), len(b), 1)
+
+
+_GROUPS = ((1, 1), (2, 1), (1, 2), (3, 1), (1, 3), (1, 0), (0, 1))
+
+
+def align_words(source: str, target: str, window: int = 6) -> list[tuple[str, str, float]]:
+    """Kaynak ve hedef sözcüklerini hizalar: [(kaynak grup, hedef grup, maliyet)].
+
+    Gruplar 1-1, 2-1, 1-2, 3-1 ve 1-3 sözcüklüdür; böylece 'olanağıda' -> 'olanağı da' bir
+    grup olur. Grubun maliyeti iki tarafın harf iskeletleri arasındaki uzaklıktır (Türkçe
+    karakter ve noktalama farkı sayılmaz). Karşılığı olmayan sözcüğün maliyeti 1'dir.
+    Yalnızca noktalamadan oluşan sözcükler hizalamaya girmez.
+    """
+    a = [w for w in source.split() if _word_skeleton(w)]
+    b = [w for w in target.split() if _word_skeleton(w)]
+    n, m = len(a), len(b)
+    inf = float("inf")
+    cost = [[inf] * (m + 1) for _ in range(n + 1)]
+    back: list[list[tuple[int, int, float] | None]] = [[None] * (m + 1) for _ in range(n + 1)]
+    cost[0][0] = 0.0
+    band = window + abs(n - m)
+    for i in range(n + 1):
+        for j in range(max(0, i - band), min(m, i + band) + 1):
+            for di, dj in _GROUPS:
+                if i < di or j < dj or cost[i - di][j - dj] == inf:
+                    continue
+                if di and dj:
+                    left = "".join(_word_skeleton(w) for w in a[i - di : i])
+                    right = "".join(_word_skeleton(w) for w in b[j - dj : j])
+                    c = _distance(left, right) + 0.01 * (di + dj - 2)  # eşit maliyette küçük grup tercih edilir
+                else:
+                    c = 1.0
+                if cost[i - di][j - dj] + c < cost[i][j]:
+                    cost[i][j] = cost[i - di][j - dj] + c
+                    back[i][j] = (di, dj, c)
+    groups = []
+    i, j = n, m
+    while (i or j) and back[i][j]:
+        di, dj, c = back[i][j]
+        groups.append((" ".join(a[i - di : i]), " ".join(b[j - dj : j]), c))
+        i, j = i - di, j - dj
+    return groups[::-1]
+
+
+def word_rewrites(source: str, target: str, threshold: float = 0.4) -> list[tuple[str, str]]:
+    """Sözcük düzeyinde yeniden yazma gibi görünen gruplar (boş liste: yok).
+
+    rewrites() blok düzeyinde bakar: uzun bir değişiklik bloğunun içindeki tek bir kelime
+    değişimini kaçırır (rapor 04, 8.4). Burada her sözcük grubu ayrı ayrı ölçülür;
+    eşik 0,4 'kayıp ettiğimi' -> 'kaybettim' gibi gerçek düzeltmeleri geçirir,
+    'kuralım' -> 'gönderelim' gibi başka bir kelimeyi yakalar.
+    """
+    return [(s, t) for s, t, c in align_words(source, target) if c > threshold]
+
+
+def _ratio(groups: list[tuple[str, str, float]]) -> float:
+    total = sum(len(s.split()) for s, _, _ in groups)
+    changed = sum(len(s.split()) or 1 for s, t, c in groups if c > 0)
+    return changed / max(total, 1)
+
+
+def changed_word_ratio(source: str, target: str) -> float:
+    """Kaynak sözcüklerinden değişenlerin oranı (0: hiç değişmemiş). Düzeltme yoğunluğunun ölçüsü.
+
+    Türkçe karakter ve noktalama farkı değişiklik sayılmaz (harf iskeleti aynı kalır).
+    """
+    return _ratio(align_words(source, target))
+
+
+def edit_profile(source: str, target: str, threshold: float = 0.4) -> tuple[list[tuple[str, str]], float]:
+    """Tek hizalamayla (yeniden yazma grupları, değişen sözcük oranı); süzgeçte iki işlevi ayrı çağırmaktan hızlı."""
+    groups = align_words(source, target)
+    return [(s, t) for s, t, c in groups if c > threshold], _ratio(groups)
+
+
 def damages(source: str, target: str) -> list[tuple[str, str]]:
     """Hedefin bozduğu adresler ve ölçü birimleri: 'site.com' -> 'site.çöm', 'gr' -> 'gör'."""
     kept = set(target.split())

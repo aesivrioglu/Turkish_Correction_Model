@@ -1,0 +1,8 @@
+# D1, üçüncü karışım (rapor 05): yalnızca sentetik veri (GECTurk + uç durum). Kapı B kapanana kadar taslaktır.
+inherits: base.yaml
+run_name: d1_v3
+mix:
+  gecturk_label_ratio: 0.0          # K29: kural etiketi yok
+  sources:
+    - {file: gecturk_train_v3}
+    - {file: edge_train_12k}
