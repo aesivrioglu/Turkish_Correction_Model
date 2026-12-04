@@ -1,4 +1,4 @@
-# D1, üçüncü karışım (rapor 05): yalnızca sentetik veri (GECTurk + uç durum). Kapı B kapanana kadar taslaktır.
+# D1, üçüncü karışım (rapor 05): yalnızca sentetik veri (GECTurk + uç durum). Kapı B parametreleri: max_len 512, 1 epoch, learning rate 2e-4 (K20, 2026-12-04 notu).
 inherits: base.yaml
 run_name: d1_v3
 mix:
@@ -6,3 +6,5 @@ mix:
   sources:
     - {file: gecturk_train_v3}
     - {file: edge_train_v3}                 # rapor 06: yalnızca haber taşıyıcılı uç durum (K30)
+pilot:
+  eval_sets: [gecturk_dev_2k, gpt_dev, gpt_dev_clean, oscar_dev, oscar_dev_clean, edge_dev]   # yalnızca doğrulama setleri; test setleri nihai değerlendirmede

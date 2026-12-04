@@ -126,10 +126,47 @@ Bilinçli olarak dışarıda bırakılanlar:
 - Hedeflerde `-lığı/-liği` ile biten ve listede olmayan kurum adlarında kesme (`Başsavcılığı'na`): GECTurk'te 32, GPT GEC'te 3. Genelleştirilemiyor: `Osmanlı İmparatorluğu'nun` bir devlet adı ve kesmeyle doğru.
 - Birkaç `sıradışı` (TDK: `sıra dışı`): toplam 5'in altında.
 
-## 5. Sıradaki adımlar
+## 5. pilot7 (2026-12-04)
 
-- **pilot7** (`configs/pilot7.yaml`, pilot6 ile aynı ayarlar, 6.000 örnek, D2 oranları). Bakılacaklar:
-  - `gecturk_dev_2k` ve `gpt_dev` pilot6'nın gerisine düşüyor mu?
-  - `gpt_dev`'de noktalama, boşluk ve kesme kaçırmaları azalıyor mu?
-- **Kapı B:** `max_len`, epoch sayısı, keşif listesi.
-- **Kullanıcı okuması:** yeni `okuma_edge_dev.csv`.
+Kaggle'da sürüm 9 olarak koştu ve 36 dakika sürdü. Ayarlar pilot6 ile aynı: 375 adım, 4×4 grup, loss 0,334 → 0,042. Karışım D2 oranlarında 6.000 örnek. Skorlar ERRANT-TR `cs`, F0.5 (parantez içinde %95 güven aralığı):
+
+| Set | pilot6 | pilot7 |
+| --- | --- | --- |
+| `gecturk_dev_2k` | 84,3 (82,4–86,0) | 84,2 (82,3–86,0) |
+| `gpt_dev` | 85,2 (83,4–87,0) | **86,9** (85,3–88,5) |
+| `oscar_dev` | 62,2 | 64,2 |
+| `edge_dev` | 89,3 (eski set) | 82,3 (yeni set, 690 cümle) |
+
+Hatasız cümlede değişiklik oranı:
+
+| Set | pilot6 | pilot7 |
+| --- | --- | --- |
+| `gecturk_dev_2k` | %5,5 | %4,6 |
+| `gpt_dev_clean` | %10,4 | %8,4 |
+| `oscar_dev_clean` | %64,4 | %63,2 |
+
+- **Gerileme yok:** GECTurk aynı düzeyde kaldı. Tam doğru cümle sayısı 1.667'den 1.656'ya indi; de/da kurallarında birkaç cümlelik oynama var (`rule_5` n = 121), aralık içinde. Organik setlerde kazanç var: `gpt_dev`'de kesinlik 86,2 → 88,2, hatasız cümle bozma oranı düştü.
+- **Yeni kategoriler (`edge_dev`):**
+  - noktalama 100;
+  - özel ad eki 91,8;
+  - Türkçe karakter 94,3;
+  - boşluk 78,3;
+  - cümle sınırı 26,6.
+  Cümle sınırında model 30 cümlenin yalnızca 3'ünü tam düzeltti. Pilot bu kategoriden yaklaşık 85 örnek gördü; tam eğitimde yaklaşık 7 katı olacak. Gereksiz kesme hâlâ en zayıf eski kategori (R %36,7).
+- **Dokunulmaz cümlede bozma %7,2 (13/180).** Bunların yaklaşık yarısında model haklı, çünkü organik taşıyıcının kendisinde hata var:
+  - `üstüste → üst üste`
+  - `haketmediği → hak etmediği`
+  - `Galatasaraylılar'ın → Galatasaraylıların`
+  - `5'ş den → 5'ten`
+  - bir GPT artığı (`Correct:`)
+
+  Gerçek model hataları da var: `Çanakkale'de → Çanakkale de`, `seferde → sefer de`, `Abdünnasir'in → Abdünnasır'ın` ve bir cümlede anlamı değiştiren yeniden yazım. Okumada yanlış altınlar düzeltilince oran düşecek.
+- **Bilinen kalıntı:** Organik taşıyıcıların kalite süzgeci `üstüste`, `haketmediği` gibi Zemberek'in kabul ettiği yazım hatalarını yakalamıyor. Aynı kirlilik `organic_clean_v3`'te de var. Ayrıca 3 cümlede `Correct:` artığı var: 2'si `edge_train_v3_organik`'te, 1'i `edge_dev`'de.
+
+**Sonuç:** Veri karışımı donar; Kapı B kapanır (K20, 2026-12-04 notu).
+
+## 6. Sıradaki adımlar
+
+- D2 ve D1 tam eğitimleri (`configs/d2_v3.yaml`, `configs/d1_v3.yaml`): 1 epoch, `max_len` 512. Önce D2 (ana model), aynı oturumda D1. Tahmini süre yaklaşık 4,5 saat.
+- Kullanıcı yeni `okuma_edge_dev.csv`'yi okur. Yanlış altınlar düzeltilince tahminler yeniden skorlanır; eğitim gerekmez.
+- Keşif fazı (K25 notu): boyut merdiveni, nicemleme kıyası, iki geçişli çıkarım.

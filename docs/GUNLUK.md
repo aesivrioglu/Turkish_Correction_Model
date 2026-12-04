@@ -13,6 +13,27 @@ Kayıt biçimi:
 - Sıradaki adım:
 ```
 
+## 2026-12-04 (akşam), görev 03b (pilot7 ve Kapı B)
+
+- Yapılan:
+  - Kullanıcı onayıyla commit `611049e` ve push yapıldı; Kaggle veri setine yeni sürüm yüklendi.
+  - pilot7 Kaggle'da koştu (sürüm 9, 36 dakika). Tahminler skorlandı. Rapor 06, bölüm 5.
+  - Kapı B parametreleri kullanıcı kararıyla seçildi: `max_len` 512, 1 epoch, keşif listesi (boyut merdiveni, nicemleme, iki geçişli çıkarım). pilot7 gerileme göstermediği için Kapı B kapandı (K11, K20, K25 notları).
+  - D1 ve D2 yapılandırmalarına doğrulama setleri eklendi; duman testleri geçti.
+- Ölçülen, pilot6 → pilot7 (F0.5):
+  - `gecturk_dev_2k` 84,3 → 84,2.
+  - `gpt_dev` 85,2 → 86,9.
+  - `oscar_dev` 62,2 → 64,2.
+  - Hatasız cümlede değişiklik: `gecturk_dev_2k` %5,5 → %4,6; `gpt_dev_clean` %10,4 → %8,4.
+  - `edge_dev` (yeni set) 82,3: noktalama 100, özel ad eki 91,8, cümle sınırı 26,6, gereksiz kesme R %36,7.
+  - Dokunulmaz bozma %7,2; yaklaşık yarısı organik taşıyıcıdaki gerçek hatalar.
+- Sorun ya da açık soru:
+  - Organik taşıyıcılarda Zemberek'in kabul ettiği yazım hataları (`üstüste`) ve 3 `Correct:` artığı var.
+  - Cümle sınırı kategorisi pilotta zayıf; tam eğitimde izlenecek.
+- Sıradaki adım:
+  - Kullanıcı onayıyla commit, push ve D2 + D1 tam eğitimi (yaklaşık 4,5 saat).
+  - Kullanıcı `okuma_edge_dev.csv`'yi okur.
+
 ## 2026-12-04 (öğleden sonra), görev 03b (veri boşlukları, rapor 06)
 
 - Yapılan:

@@ -202,6 +202,8 @@ Keşif fazı yalnızca doğrulama setlerinde yürür. Nihai yapılandırma test 
 
 Veri, pilot7 bir gerilemeyi göstermezse donar; Kapı B o zaman kapanır.
 
+**Kapı B kapandı (2026-12-04, pilot7 sonrası):** pilot7 hiçbir doğrulama setinde gerileme göstermedi. `gecturk_dev_2k` 84,2 (pilot6: 84,3), `gpt_dev` 86,9 (85,2), `oscar_dev` 64,2 (62,2); ayrıntı rapor 06, bölüm 5. Yukarıdaki model, veri, `max_len`, epoch ve keşif listesi bundan sonra değişmez.
+
 ### K21. B planı: eğitimsiz değerlendirme çalışması
 
 - **Karar:** Üçüncü haftanın sonunda şunlardan biri geçerliyse proje eğitimsiz bir değerlendirme çalışmasına çevrilir: (a) D2 eğitimi tek oturuma sığmıyor ve veri küçültülünce doğrulama skoru çöküyor, (b) fp16 kararsızlığı iki adayda da çözülemiyor, (c) mini eğitimli model doğrulama setinde eğitimsiz halinden iyi değil.

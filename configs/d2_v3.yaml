@@ -1,5 +1,5 @@
 # D2, üçüncü karışım (rapor 05): D1'in sentetik verisi + organik veri. D1 ile tek fark organik veri (AS2).
-# Kapı B kapanana kadar taslaktır.
+# Kapı B parametreleri: max_len 512, 1 epoch, learning rate 2e-4 (K20, 2026-12-04 notu).
 inherits: base.yaml
 run_name: d2_v3
 mix:
@@ -10,3 +10,5 @@ mix:
     - {file: edge_train_v3_organik}         # rapor 06: organik taşıyıcılı uç durum; yalnızca D2 (K30)
     - {file: gpt_train_v3}
     - {file: organic_clean_v3}
+pilot:
+  eval_sets: [gecturk_dev_2k, gpt_dev, gpt_dev_clean, oscar_dev, oscar_dev_clean, edge_dev]   # yalnızca doğrulama setleri; test setleri nihai değerlendirmede

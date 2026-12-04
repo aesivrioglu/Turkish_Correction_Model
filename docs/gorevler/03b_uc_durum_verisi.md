@@ -67,14 +67,14 @@ Türkçe yazım kurallarının uç durumları için kurala dayalı sentetik hata
 - [x] Sonuç rapor 05'e eklendi (bölüm 12).
 - [x] GECTurk örneklemesi kararı: alt 500, üst 3.500 (kullanıcı onayı 2026-12-04; K10). Veri ve `edge_dev` yeniden üretildi, okuma tablosu yenilendi (rapor 05, bölüm 13).
 - [x] pilot6 (`configs/pilot6.yaml`): pilot5 ile aynı ayarlar, yeni veri. de/da kuralları geri geldi; `gecturk_dev_2k` 82,4 → 84,3 (rapor 05, 13.5). Son pilot.
-- [ ] Kapı B buna göre kapanır.
+- [x] Kapı B kapandı (2026-12-04): `max_len` 512, 1 epoch, keşif listesi (K11, K20, K25 notları).
 
 ### 8. Veri boşlukları (rapor 06, 2026-12-04)
 
 - [x] Organik hata dağılımı, pilot6 kaçırmaları ve girdi biçimiyle boşluk analizi.
 - [x] Yeni ve genişletilen kategoriler, organik taşıyıcı (yalnızca D2), iki cümlelik taşıyıcı, gürültü belirteçleri.
 - [x] Veri yeniden üretildi, sızıntı taraması temiz, okuma tablosu 690 satır.
-- [ ] pilot7 (`configs/pilot7.yaml`).
+- [x] pilot7 (`configs/pilot7.yaml`): gerileme yok; `gpt_dev` 85,2 → 86,9 (rapor 06, bölüm 5).
 - [ ] Kullanıcı yeni `outputs/okuma_edge_dev.csv`'yi okur (yeni kategoriler dahil).
 
 ## Bitti sayılması için
