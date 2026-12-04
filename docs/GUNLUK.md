@@ -13,6 +13,37 @@ Kayıt biçimi:
 - Sıradaki adım:
 ```
 
+## 2026-12-04 (öğleden sonra), görev 03b (veri boşlukları, rapor 06)
+
+- Yapılan:
+  - Kullanıcı, veri setindeki eksiklerin bulunup kapatılmasını istedi; pilotu asistana bıraktı.
+  - Gap analizi yapıldı:
+    - organik hata dağılımı ile sentetik kapsamın karşılaştırması;
+    - pilot6'nın doğrulama kaçırmaları;
+    - girdi biçimi (uzunluk, emoji, URL).
+  - Dört yeni kategori: özel ad eki uyumu, noktalama, cümle sınırı, boşluk.
+  - Genişletilen üç kategori: kesme eksik (küçük harf ve ASCII aynı sözcükte), Türkçe karakter (bütün cümle, i yerine ı), büyük harf (unvan, yer ve kurum adı ikinci öğesi). TDK Büyük Harfler ve Noktalama sayfaları yeniden okundu.
+  - Organik taşıyıcılar ayrı dosyada, yalnızca D2'de (K30 korunuyor).
+  - İki cümlelik taşıyıcı, gürültü belirteçleri, kesme hatası taşıyan taşıyıcı süzgeci, hatadan sonra ikinci sızıntı süzmesi.
+  - Örnekler okunarak beş sorun bulundu ve düzeltildi (rapor 06, bölüm 4).
+  - Okuma tablosu yenilendi: 690 satır.
+  - `configs/pilot7.yaml` hazır; duman testi geçti.
+- Ölçülen:
+  - Organik düzenlemelerin %65'i Türkçe karakter.
+  - pilot6'nın `gpt_dev`'de kaçırdıkları: noktalamanın %49'u, birleştirmenin %55'i, kesmenin %29'u.
+  - Organik veride kesmesi unutulan özel adların %44'ü küçük harfle de yazılmış.
+  - Uç durum seti 15.901 örnek: 11.143'ü haber, 4.758'i organik; 12.300 hatalı cümle.
+  - D1 35.143, D2 63.901 örnek.
+  - D2 token uzunluğu: %95'lik dilim 194, %99'luk dilim 262; K11'in önerdiği 224'te örneklerin %2,4'ü çıkıyor.
+  - `pytest -q`: 197 geçti. Sızıntı taraması temiz.
+- Karar ya da değişiklik: K30, 2026-12-04 notu.
+- Sorun ya da açık soru:
+  - Commit izin denetimine takıldı. Commit, push ve pilot7 kullanıcı onayı bekliyor.
+  - Kapı B kararları bekliyor: `max_len`, epoch sayısı, keşif listesi.
+- Sıradaki adım:
+  - Onaydan sonra commit, push, Kaggle veri seti ve pilot7.
+  - Sonuçlar gelince Kapı B'nin kapanması, ardından D1 ve D2 tam eğitimleri.
+
 ## 2026-12-04 (devam), görev 03b (pilot6)
 
 - Yapılan:

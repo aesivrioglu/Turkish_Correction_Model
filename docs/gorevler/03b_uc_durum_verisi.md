@@ -39,7 +39,7 @@ Türkçe yazım kurallarının uç durumları için kurala dayalı sentetik hata
   - kaynak hedeften farklı;
   - ERRANT-TR'nin bulduğu düzenleme sayısı eklenen hatayla uyumlu;
   - sızıntı yok.
-- [ ] Kategori başına 20 örnek elle kontrol (kullanıcı): `python scripts/show_examples.py --set edge_train_12k`.
+- [ ] Kategori başına 20 örnek elle kontrol (kullanıcı): `python scripts/show_examples.py --set edge_train_v3` (ve `edge_train_v3_organik`).
 
 ### 4. Uç durum doğrulama seti
 
@@ -68,6 +68,14 @@ Türkçe yazım kurallarının uç durumları için kurala dayalı sentetik hata
 - [x] GECTurk örneklemesi kararı: alt 500, üst 3.500 (kullanıcı onayı 2026-12-04; K10). Veri ve `edge_dev` yeniden üretildi, okuma tablosu yenilendi (rapor 05, bölüm 13).
 - [x] pilot6 (`configs/pilot6.yaml`): pilot5 ile aynı ayarlar, yeni veri. de/da kuralları geri geldi; `gecturk_dev_2k` 82,4 → 84,3 (rapor 05, 13.5). Son pilot.
 - [ ] Kapı B buna göre kapanır.
+
+### 8. Veri boşlukları (rapor 06, 2026-12-04)
+
+- [x] Organik hata dağılımı, pilot6 kaçırmaları ve girdi biçimiyle boşluk analizi.
+- [x] Yeni ve genişletilen kategoriler, organik taşıyıcı (yalnızca D2), iki cümlelik taşıyıcı, gürültü belirteçleri.
+- [x] Veri yeniden üretildi, sızıntı taraması temiz, okuma tablosu 690 satır.
+- [ ] pilot7 (`configs/pilot7.yaml`).
+- [ ] Kullanıcı yeni `outputs/okuma_edge_dev.csv`'yi okur (yeni kategoriler dahil).
 
 ## Bitti sayılması için
 

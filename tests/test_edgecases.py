@@ -95,7 +95,13 @@ def test_tdk_normalize_is_idempotent():
 
 
 def test_kesme_eksik():
-    assert one("Dün Ankara'ya gittim.", "kesme_eksik") == "Dün Ankaraya gittim."
+    assert all_outputs("Dün Ankara'ya gittim.", "kesme_eksik") == {"Dün Ankaraya gittim.", "Dün ankaraya gittim."}
+
+
+def test_kesme_eksik_also_makes_two_errors_in_one_word():
+    # Organik metinde kesmesi unutulan özel adların yarıya yakını küçük harfle, çoğu zaman ASCII yazılmış.
+    outputs = all_outputs("Dün Çanakkale'ye gittim.", "kesme_eksik")
+    assert outputs == {"Dün Çanakkaleye gittim.", "Dün çanakkaleye gittim.", "Dün canakkaleye gittim."}
 
 
 def test_kesme_fazla():
@@ -135,6 +141,15 @@ def test_soru_eki():
 
 def test_buyuk_harf():
     assert one("Dün Ankara'ya gittik.", "buyuk_harf") == "Dün ankara'ya gittik."
+    # Çok sözcüklü adın ikinci öğesi (TDK, Büyük Harfler C.2, C.14, C.18)
+    assert one("Bunu Zeynep Hanım söyledi.", "buyuk_harf") == "Bunu Zeynep hanım söyledi."
+    assert one("Yazın Van Gölü çok güzel.", "buyuk_harf") == "Yazın Van gölü çok güzel."
+    assert one("Kardeşim Ankara Üniversitesinde okuyor.", "buyuk_harf") == "Kardeşim Ankara üniversitesinde okuyor."
+    assert one("Ayşe teyzemin keki güzel.", "buyuk_harf") is None  # akrabalık adı küçük yazılır
+    assert one("O Meclisin kararı.", "buyuk_harf") is None  # önceki sözcüğün büyük harfi cümle başından
+    assert one("Yeni Sivil Toplum Kuruluşları geldi.", "buyuk_harf") is None  # Kurulu + şları bir ek değil
+    assert one("Dün Beyoğlu çok kalabalıktı.", "buyuk_harf") is None
+    assert one("Bunu Kamuran Bey'e sordum.", "buyuk_harf") == "Bunu Kamuran bey'e sordum."
     assert one("O gün 29 Ekim 1923 idi.", "buyuk_harf") == "O gün 29 ekim 1923 idi."
     assert one("Ankara'ya gittik.", "buyuk_harf") is None  # cümle başı başka kural
 
@@ -150,7 +165,12 @@ def test_yaygin_yanlis():
 
 
 def test_turkce_karakter_and_klavye():
-    assert one("Çok güzel bir gün.", "turkce_karakter", seed=3) in {"Cok güzel bir gün.", "Çok guzel bir gün.", "Çok güzel bir gun."}
+    single = {"Cok güzel bir gün.", "Çok guzel bir gün.", "Çok güzel bir gun."}
+    whole = {"Cok guzel bir gun.", "Cok guzel bır gun."}  # bütün cümle ASCII; bazen i'ler de ı
+    outputs = all_outputs("Çok güzel bir gün.", "turkce_karakter")
+    assert outputs <= single | whole and outputs & single and outputs & whole
+    dotless = all_outputs("Onu dinledik.", "turkce_karakter")
+    assert "Onu dınledık." in dotless  # i yerine ı, sonuç geçersiz kelime
     typo = one("Bugün okula gittim.", "klavye")
     assert typo is not None and typo != "Bugün okula gittim."
 
@@ -171,7 +191,7 @@ def test_bitisik_ayri():
 
 def test_two_errors_do_not_overlap_and_are_recorded():
     draft = corrupt("Dün Ankara'ya gittim ve herkes geldi.", ["kesme_eksik", "yaygin_yanlis"], CTX, random.Random(0))
-    assert draft.text() == "Dün Ankaraya gittim ve herkez geldi."
+    assert draft.text() in {"Dün Ankaraya gittim ve herkez geldi.", "Dün ankaraya gittim ve herkez geldi."}
     assert [c.category for c in draft.changes] == ["kesme_eksik", "yaygin_yanlis"]
 
 
@@ -237,3 +257,59 @@ def test_candidate_spans_points_at_the_correct_forms():
     sentence = "Dün TDK'nin raporu ve THY'nin açıklaması geldi."
     assert candidate_spans(sentence, "kisaltma_eki", CTX) == [(1, 2), (4, 5)]
     assert candidate_spans("Bugün hava güzel.", "kisaltma_eki", CTX) == []
+
+
+# --- Veri boşluklarından gelen kategoriler (rapor 06) ---------------------------------------------
+
+
+def test_ozel_ad_eki():
+    outputs = all_outputs("Dün Mehmet'te kaldık.", "ozel_ad_eki")
+    assert outputs == {"Dün Mehmet'ta kaldık.", "Dün Mehmet'de kaldık."}
+    assert all_outputs("Bu Ankara'nın sorunu.", "ozel_ad_eki") == {"Bu Ankara'nin sorunu.", "Bu Ankara'ın sorunu."}
+    assert "Bu Berlin'nin sorunu." in all_outputs("Bu Berlin'in sorunu.", "ozel_ad_eki")
+    # Yazılışa göre uymayan ek (yabancı ad) ve q, w, x içeren adlar kullanılmaz.
+    assert one("Dizi Netflix'te.", "ozel_ad_eki") is None
+    assert one("Dün Mehmet'de kaldık.", "ozel_ad_eki") is None
+    assert one("Silahlı Kuvvetler'in içinde.", "ozel_ad_eki") is None  # çoğul ekli ad: kurum ya da aile adı
+
+
+def test_noktalama():
+    outputs = all_outputs("Geldim, sonra gittik.", "noktalama")
+    assert {"Geldim , sonra gittik.", "Geldim,sonra gittik.", "Geldim ,sonra gittik."} <= outputs
+    assert "Geldim, sonra gittik ." in outputs
+    # Sayılardaki virgül ve nokta kullanılmaz.
+    assert all("3 ,5" not in o and "3,5" in o for o in all_outputs("Fiyat 3,5 lira oldu.", "noktalama"))
+    # Soru eki olan cümlenin soru işareti
+    assert {"Yarın gelecek misin.", "Yarın gelecek misin"} <= all_outputs("Yarın gelecek misin?", "noktalama")
+
+
+def test_cumle_siniri():
+    assert one("Fiyatı yüksek koymuşlar. Fiyat yine de uygun.", "cumle_siniri") == "Fiyatı yüksek koymuşlar fiyat yine de uygun."
+    assert one("Dr. Ahmet geldi.", "cumle_siniri") is None  # kısaltma noktası
+    assert one("Tek bir cümle var.", "cumle_siniri") is None
+    # Sınır silinince tek cümle gibi okunabiliyorsa üretilmez: ikinci cümle bağlayıcıyla başlıyor ya da
+    # ilk cümle yüklemle bitmiyor.
+    assert one("Tanrı değil maddeydi. Ya da hızlı yaşadılar.", "cumle_siniri") is None
+    no_verb = Context(is_word=CTX.is_word, proper_stems=CTX.proper_stems, is_predicate=lambda w: w == "koymuşlar")
+    assert one("Ev çok güzel. Bahçe de geniş.", "cumle_siniri", ctx=no_verb) is None
+    assert one("Fiyatı yüksek koymuşlar. Fiyat yine de uygun.", "cumle_siniri", ctx=no_verb) is not None
+
+
+def test_bosluk():
+    ctx = Context(is_word=lambda w: w in {"merasim", "salonu", "ameliyat", "çok", "güzel", "geçti"}, proper_stems=frozenset())
+    outputs = all_outputs("Merasim salonu çok güzel.", "bosluk", ctx=ctx)
+    assert "Merasimsalonu çok güzel." in outputs
+    assert any(o.split()[0] == "Merasim" and len(o.split()) == 5 for o in outputs)  # bir sözcük bölünmüş
+    # Bağlaç ve ekler başka kategorilerde: "de" ile birleştirme üretilmez.
+    assert all("çokde" not in o for o in all_outputs("Bu çok de güzel.", "bosluk", ctx=ctx))
+
+
+def test_missing_apostrophe_flags_proper_names_without_apostrophe():
+    from trgec.edgecases import missing_apostrophe
+
+    stems = frozenset({"Erdoğan", "Ankara", "Türk"})
+    assert missing_apostrophe("Bakanlık Erdoğana cevap verdi.", stems)
+    assert missing_apostrophe("Dün Ankarada kar vardı.", stems)
+    assert not missing_apostrophe("Dün Ankara'da kar vardı.", stems)
+    assert not missing_apostrophe("Ankaralı Türkler geldi.", stems)  # yapım ve çokluk eki
+    assert not missing_apostrophe("Ankarada kar vardı.", stems)  # cümle başı bakılmaz

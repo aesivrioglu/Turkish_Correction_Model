@@ -237,17 +237,54 @@ def is_good_clean(text: str, is_word: Callable[[str], bool], min_words: int = 4)
     return text[0].isdigit() or text[0].isupper()
 
 
-def zemberek_word_checker() -> Callable[[str], bool]:
-    """Zemberek'in biçimbilim çözümleyicisiyle kelime denetleyicisi (yaklaşık 6 sn'de yüklenir; sonuçlar önbellekte)."""
+@lru_cache(maxsize=1)
+def _zemberek_morphology():
+    """Zemberek'in biçimbilim çözümleyicisi; bir kez yüklenir (yaklaşık 6 sn)."""
     from .errant_tr import _patch_typing_io
 
     _patch_typing_io()
     from zemberek import TurkishMorphology
 
-    morphology = TurkishMorphology.create_with_defaults()
+    return TurkishMorphology.create_with_defaults()
+
+
+def zemberek_word_checker() -> Callable[[str], bool]:
+    """Zemberek'in biçimbilim çözümleyicisiyle kelime denetleyicisi (sonuçlar önbellekte)."""
+    morphology = _zemberek_morphology()
 
     @lru_cache(maxsize=None)
     def is_word(word: str) -> bool:
         return bool(morphology.analyze(word).is_correct())
 
     return is_word
+
+
+# Çekimli yüklemin son çekim grubundaki zaman, kip ve ek eylem ekleri (Zemberek etiketleri).
+_FINITE_TAGS = re.compile(r":(Past|Narr|Prog1|Prog2|Fut|Aor|Cop|Neces|Cond|Desr|Opt)\b")
+# Tek başına yüklem olabilen ad ve sıfatlar: "Param yok.", "Su mevcut."
+_PREDICATE_WORDS = frozenset({"var", "yok", "değil", "mevcut", "lazım", "gerek"})
+
+
+def zemberek_predicate_checker() -> Callable[[str], bool]:
+    """Sözcük çekimli bir yüklem olabilir mi (okudum, koymuşlar, maddeydi, var)?
+
+    Cümle sınırı hatası üretirken kullanılır: Türkçe cümle çoğunlukla yüklemle biter; ilk cümle
+    yüklemle bitmiyorsa sınır silindiğinde iki cümle tek cümle gibi okunabilir (maddeydi. Ya da ...).
+    Sıfat-fiil ve zarf-fiil (gelen, giderken) yüklem sayılmaz.
+    """
+    morphology = _zemberek_morphology()
+
+    @lru_cache(maxsize=None)
+    def is_predicate(word: str) -> bool:
+        lower = tr_lower(word)
+        if lower in _PREDICATE_WORDS:
+            return True
+        for analysis in morphology.analyze(lower):
+            last = analysis.format_string().split("|")[-1]
+            if any(f"→{pos}" in last for pos in ("Noun", "Adj", "Adv")):
+                continue
+            if (":Verb" in last or "→Verb" in last) and _FINITE_TAGS.search(last):
+                return True
+        return False
+
+    return is_predicate

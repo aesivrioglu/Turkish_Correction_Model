@@ -1,0 +1,18 @@
+# Veri boşlukları kapatıldıktan sonraki kısa deneme (rapor 06). pilot6 ile aynı ayarlar (learning rate 2e-4,
+# 6.000 örnek, tek kol); veri yeni: uç durum setinde dört yeni kategori, organik taşıyıcılar, iki cümlelik
+# taşıyıcılar ve gürültü belirteçleri. Oranlar D2 v3'e göre (63.901): GECTurk 24.000, uç durum haber 11.143,
+# uç durum organik 4.758, GPT GEC 18.000, organik hatasız 6.000.
+# Bakılacak: gecturk_dev_2k ve gpt_dev pilot6'nın gerisine düşmüyor mu; gpt_dev'de noktalama, boşluk ve
+# kesme kaçırmaları azalıyor mu; edge_dev'de yeni kategoriler (set değişti, pilot6 ile doğrudan kıyaslanmaz).
+inherits: base.yaml
+run_name: pilot7
+mix:
+  gecturk_label_ratio: 0.0
+  sources:
+    - {file: gecturk_train_v3, limit: 2254}
+    - {file: edge_train_v3, limit: 1046}
+    - {file: edge_train_v3_organik, limit: 447}
+    - {file: gpt_train_v3, limit: 1690}
+    - {file: organic_clean_v3, limit: 563}
+pilot:
+  eval_sets: [gecturk_dev_2k, gpt_dev, gpt_dev_clean, oscar_dev, oscar_dev_clean, edge_dev]   # yalnızca doğrulama setleri

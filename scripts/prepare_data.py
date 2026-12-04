@@ -33,7 +33,7 @@ import hashlib
 import json
 import math
 import random
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Iterator
 
@@ -50,9 +50,9 @@ from trgec.convert import (
     read_jsonl,
     write_jsonl,
 )
-from trgec.edgecases import FINDERS, Context, collect_proper_stems, corrupt, features, tdk_normalize
+from trgec.edgecases import FINDERS, Context, collect_proper_stems, corrupt, features, missing_apostrophe, tdk_normalize
 from trgec.leakage import dedupe_records, match_keys, run_keys, split_by_overlap, split_by_shared_run
-from trgec.quality import edit_profile, is_good_clean, is_good_pair, zemberek_word_checker
+from trgec.quality import edit_profile, is_good_clean, is_good_pair, zemberek_predicate_checker, zemberek_word_checker
 from trgec.sampling import Reservoir, capped_sample, mix_with_clean, rule_counts, stratified_sample
 from trgec.text import normalize_for_match, squeeze_spaces
 
@@ -95,10 +95,11 @@ LEAKAGE_PAIRS_V2 = {
 _V3_AGAINST = TEST_SETS + ("gecturk_dev", "gecturk_test", "gpt_dev", "gpt_dev_clean", "oscar_dev", "oscar_dev_clean")
 LEAKAGE_PAIRS_V3 = {
     "gecturk_train_v3": _V3_AGAINST,
-    "edge_train_12k": _V3_AGAINST + ("edge_dev",),
+    "edge_train_v3": _V3_AGAINST + ("edge_dev",),
+    "edge_train_v3_organik": _V3_AGAINST + ("edge_dev",),
     "gpt_train_v3": _V3_AGAINST + ("edge_dev",),
     "organic_clean_v3": _V3_AGAINST + ("edge_dev",),
-    "edge_dev": TEST_SETS + ("gecturk_train_v3",),
+    "edge_dev": TEST_SETS + ("gecturk_train_v3", "gpt_train_v3", "organic_clean_v3"),
 }
 
 NOT_WRITTEN = ("download",)
@@ -580,7 +581,7 @@ def _edge_record(name: str, number: int, carrier: dict, draft, split: str) -> di
         "rules": [change.category for change in draft.changes],
         "origin": "edgecase",
         "split": split,
-        "extra": {"carrier": carrier["id"], "edge_edits": [vars(change) for change in draft.changes]},
+        "extra": {"carrier": carrier["id"], "domain": carrier.get("domain", "haber"), "edge_edits": [vars(change) for change in draft.changes]},
     }
 
 
@@ -592,12 +593,115 @@ def _contrast_record(name: str, number: int, carrier: dict, category: str, split
         "rules": [],
         "origin": "edgecase",
         "split": split,
-        "extra": {"carrier": carrier["id"], "contrast_for": category},
+        "extra": {"carrier": carrier["id"], "domain": carrier.get("domain", "haber"), "contrast_for": category},
     }
 
 
 # Dokunulmaz örnek seçiminde kullanılmayan kategoriler: neredeyse her cümlede bir adayları var.
-BROAD_CATEGORIES = ("klavye", "turkce_karakter", "konusma_dili")
+BROAD_CATEGORIES = ("klavye", "turkce_karakter", "konusma_dili", "noktalama", "bosluk")
+
+
+def _organic_carriers(config: dict, against: tuple[str, ...], used_ids: set[str], taken_keys: set[str], is_word, proper_stems: frozenset[str], limit: int, seed: int, info: dict) -> list[dict]:
+    """Uç durum için organik taşıyıcılar: GPT GEC train'in eğitimde ve hatasız örneklerde kullanılmayan
+    satırlarının düzeltilmiş cümleleri (rapor 06). Haber dışı, gündelik yazı: soru cümleleri, konuşma,
+    yorum. Hedefler TDK'ye göre normalleştirilir ve hatasız örnek süzgecinden geçer.
+    """
+    rows = _gpt_rows(config, "train.csv", "train")
+    rows, _ = dedupe_records(rows)
+    rows = _drop_leaks(rows, config, against, {})
+    random.Random(seed).shuffle(rows)
+    out, seen, suspect = [], set(), 0
+    for record in rows:
+        if record["id"] in used_ids:
+            continue
+        text = squeeze_spaces(tdk_normalize(record["target"])[0])
+        key = normalize_for_match(text)
+        if key in seen or key in taken_keys or not is_good_clean(text, is_word):
+            continue
+        if missing_apostrophe(text, proper_stems):
+            suspect += 1
+            continue
+        seen.add(key)
+        out.append({"id": record["id"], "text": text, "domain": "organik"})
+        if len(out) >= limit:
+            break
+    info["organik_taşıyıcı"], info["organik_kesme_şüphesi"] = len(out), suspect
+    return out
+
+
+_SENTENCE_END = (".", "!", "?")
+
+
+def _pair_carriers(carriers: list[dict], ratio: float, seed: int, max_words: int, info: dict, label: str) -> list[dict]:
+    """Taşıyıcıların bir kısmını aynı alandan iki cümlelik taşıyıcıya çevirir (rapor 06).
+
+    Neden: eğitim cümlelerinin yalnızca %1'i çok cümleli ya da 40 sözcükten uzun; organik doğrulamada
+    bu oran %9. Ayrıca cümle sınırı hatası (koymuşlar fiyat -> koymuşlar. Fiyat) iki cümle ister.
+    """
+    rng = random.Random(seed)
+    singles: list[dict] = []
+    pairs: list[dict] = []
+    by_domain: dict[str, list[dict]] = defaultdict(list)
+    for carrier in carriers:
+        by_domain[carrier.get("domain", "haber")].append(carrier)
+    for domain, group in sorted(by_domain.items()):
+        group = list(group)
+        rng.shuffle(group)
+        wanted, made, k = int(len(group) * ratio / 2), 0, 0
+        while k < len(group):
+            a = group[k]
+            b = group[k + 1] if k + 1 < len(group) else None
+            if (
+                made < wanted and b is not None
+                and a["text"].endswith(_SENTENCE_END) and b["text"][:1].isupper()
+                and len(a["text"].split()) + len(b["text"].split()) <= max_words
+            ):
+                pairs.append({"id": f"{a['id']}+{b['id']}", "text": a["text"] + " " + b["text"], "domain": domain})
+                made += 1
+                k += 2
+            else:
+                singles.append(a)
+                k += 1
+    info[f"iki_cümle_{label}"] = len(pairs)
+    return singles + pairs
+
+
+_NOISE_NAMES = ("ayse", "mehmet", "can", "elif", "deniz", "burak", "zeynep", "emre", "selin", "kaan", "ece", "mert")
+_NOISE_TAGS = (
+    "gündem", "sondakika", "tbt", "istanbul", "ankara", "futbol", "sinema", "müzik", "kitap", "pazarkeyfi",
+    "hersey", "mutluyum", "gununfotografi", "yemektarifi", "türkiye", "motivasyon", "haftasonu", "kahve",
+)
+_NOISE_DOMAINS = ("t.co", "bit.ly", "www.youtube.com/watch", "www.instagram.com/p", "www.ornekhaber.com/haber")
+_NOISE_EMOJIS = ("😂", "😊", "❤️", "👍", "🙏", "😍", "😢", "🔥", "👏", "😅", "🤔", "🎉", "💯", "😡", "🙂", "😉")
+
+
+def _add_noise(records: list[dict], ratio: float, seed: int) -> Counter:
+    """Eğitim örneklerinin bir kısmına @kullanıcı, #etiket, adres ya da emoji ekler; kaynakta ve hedefte aynı.
+
+    Model bunları olduğu gibi bırakmayı öğrenmeli (#hersey düzeltilmez). Eğitim verisinde bu belirteçler
+    neredeyse hiç yok (%0,4'ten az); tweet ve web metninde sık (rapor 06).
+    """
+    rng = random.Random(seed)
+    added: Counter = Counter()
+    for record in records:
+        if rng.random() >= ratio:
+            continue
+        kind = rng.choice(("kullanıcı", "etiket", "adres", "emoji"))
+        if kind == "kullanıcı":
+            token = "@" + rng.choice(_NOISE_NAMES) + rng.choice(("", "_", ".")) + str(rng.randrange(10, 99))
+            record["source"], record["target"] = token + " " + record["source"], token + " " + record["target"]
+        else:
+            if kind == "etiket":
+                token = "#" + rng.choice(_NOISE_TAGS)
+            elif kind == "adres":
+                slug = "".join(rng.choice("abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(rng.randrange(6, 11)))
+                token = "https://" + rng.choice(_NOISE_DOMAINS) + "/" + slug
+            else:
+                token = rng.choice(_NOISE_EMOJIS) * rng.choice((1, 1, 2, 3))
+            record["source"], record["target"] = record["source"] + " " + token, record["target"] + " " + token
+        record["extra"] = {**record["extra"], "gürültü": kind}
+        added[kind] += 1
+    return added
 
 
 def _build_edge_sets(carriers: list[dict], reserve: list[dict], ctx: Context, v3: dict, seed: int, stats: dict) -> tuple[list[dict], list[dict]]:
@@ -709,15 +813,16 @@ def _build_edge_sets(carriers: list[dict], reserve: list[dict], ctx: Context, v3
 def sample_v3(config: dict, edge_only: bool = False) -> None:
     """Üçüncü veri karışımı (K29, K30, rapor 05). Eski dosyalara dokunmaz.
 
-    edge_only: yalnızca 1. ve 2. adım; GPT GEC'in yavaş süzgeci yeniden koşmaz (3. adım GECTurk
-    alt kümesine bağlı değildir). Uç durum kuralları ya da GECTurk örneklemesi değişince kullanılır
-    (--step edge_v3).
+    edge_only: GECTurk ve uç durum adımları; GPT GEC'in yavaş süzgeci yeniden koşmaz, dosyaları
+    diskten okunur (uç durum adımı onları dışarıda bırakmak için kullanır). Uç durum kuralları ya da
+    GECTurk örneklemesi değişince kullanılır (--step edge_v3).
 
     1. GECTurk: kural başına alt ve üst sınırla yeniden seçilir (etiket kalktı; K10), hedefler TDK'ye göre normalleştirilir.
-    2. Uç durum: seçilmeyen GECTurk hedefleri taşıyıcıdır. Normalleştirilir, kalite süzgecinden geçer;
-       %15'i doğrulama setine ayrılır, kalanından hatalı ve dokunulmaz eğitim örnekleri üretilir.
-    3. GPT GEC: ikinci karışımın süzgeçlerine ek olarak sözcük düzeyinde yeniden yazma süzgeci ve
+    2. GPT GEC: ikinci karışımın süzgeçlerine ek olarak sözcük düzeyinde yeniden yazma süzgeci ve
        düzeltme yoğunluğu sınırı; hedefler normalleştirilir. Organik hatasız örnekler kalan satırlardan.
+    3. Uç durum: taşıyıcılar seçilmeyen GECTurk hedefleri (haber) ve kullanılmayan GPT GEC hedefleri
+       (organik, rapor 06). Normalleştirilir, kalite süzgecinden geçer; %15'i doğrulama setine ayrılır.
+       Bir kısmı iki cümlelik taşıyıcı olur; eğitim örneklerinin bir kısmına gürültü belirteci eklenir.
     4. Doğrulama altınlarının TDK'ye normalleştirilmiş kopyaları (*_tdk): yalnızca ikincil ölçüm için.
     """
     cfg, v3, seed = config["sampling"], config["sampling"]["v3"], config["seed"]
@@ -751,11 +856,51 @@ def sample_v3(config: dict, edge_only: bool = False) -> None:
     stats["gecturk_rules"] = {rule: chosen[rule] for rule in sorted(chosen, key=lambda r: int(r.split("_")[1]))}
     write("gecturk_train_v3", subset)
 
-    # 2. Uç durum
+    # 2. GPT GEC ve organik hatasız (edge_only: diskteki dosyalar kullanılır; uç durum adımı onları dışarıda bırakır)
+    if edge_only:
+        gpt_train = read_jsonl(processed / "gpt_train_v3.jsonl")
+        organic_clean = read_jsonl(processed / "organic_clean_v3.jsonl")
+    else:
+        info = {}
+        gpt = _gpt_rows(config, "train.csv", "train")
+        info["satır"] = len(gpt)
+        gpt, info["yineleme"] = dedupe_records(gpt)
+        gpt = _drop_leaks(gpt, config, against, info)
+        gpt = [r for r in gpt if is_good_pair(r["source"], r["target"], is_word)]
+        info["blok süzgeci"] = len(gpt)
+        random.Random(seed).shuffle(gpt)
+        # Karışık sırayla incelenir; kota dolunca durulur (hizalama yavaş). Bakılmayan satırlar hatasız havuzuna gider.
+        kept, rest, examined, rejected = [], [], 0, Counter()
+        for record in gpt:
+            if len(kept) >= v3["gpt_n"]:
+                rest.append(record)
+                continue
+            examined += 1
+            rewritten, ratio = edit_profile(record["source"], record["target"], v3["gpt_rewrite_threshold"])
+            if rewritten:
+                rejected["sözcük düzeyinde yeniden yazma"] += 1
+            elif ratio > v3["gpt_max_changed_ratio"]:
+                rejected["yoğunluk"] += 1
+            else:
+                kept.append(record)
+                continue
+            rest.append(record)
+        info["incelenen"], info["reddedilen"] = examined, dict(rejected)
+        if len(kept) < v3["gpt_n"]:
+            raise RuntimeError(f"GPT GEC: {v3['gpt_n']} çift gerekli, süzgeçten {len(kept)} geçti.")
+        gpt_train = [_normalized(r) for r in kept]
+        stats["gpt"] = info
+        write("gpt_train_v3", gpt_train)
+        clean_pool = [_normalized(r) for r in rest]
+        organic_clean = _clean_examples(clean_pool, gpt_train, v3["clean_n"], is_word)
+        write("organic_clean_v3", organic_clean)
+
+    # 3. Uç durum (rapor 05; rapor 06: organik taşıyıcı, iki cümlelik taşıyıcı, gürültü belirteçleri)
     info = {}
     taken = {r["id"] for r in subset}
-    taken_keys = match_keys([r["source"] for r in subset] + [r["target"] for r in subset])
-    carriers, seen = [], set()
+    taken_keys = match_keys([r[f] for rows in (subset, gpt_train, organic_clean) for r in rows for f in ("source", "target")])
+    proper_stems = collect_proper_stems([r["target"] for r in pool])
+    carriers, seen, suspect = [], set(), 0
     for record in pool:
         if record["id"] in taken:
             continue
@@ -763,57 +908,41 @@ def sample_v3(config: dict, edge_only: bool = False) -> None:
         key = normalize_for_match(text)
         if key in seen or key in taken_keys or not is_good_clean(text, is_word):
             continue
+        if missing_apostrophe(text, proper_stems):  # hedefte kesme hatası kalmasın (rapor 06)
+            suspect += 1
+            continue
         seen.add(key)
-        carriers.append({"id": record["id"], "text": text})
-    info["taşıyıcı"] = len(carriers)
-    ctx = Context(is_word=is_word, proper_stems=collect_proper_stems([r["target"] for r in pool]))
+        carriers.append({"id": record["id"], "text": text, "domain": "haber"})
+    info["haber_taşıyıcı"], info["haber_kesme_şüphesi"] = len(carriers), suspect
+    used_gpt = {r["id"] for r in gpt_train} | {r["id"].removesuffix("-c") for r in organic_clean}
+    carriers += _organic_carriers(config, against, used_gpt, taken_keys | seen, is_word, proper_stems, v3["edge_organic_carriers"], seed, info)
+    ctx = Context(is_word=is_word, proper_stems=proper_stems, is_predicate=zemberek_predicate_checker())
     info["özel_ad_gövdesi"] = len(ctx.proper_stems)
     reserve_cut = v3["edge_reserve_percent"]
     reserve = [c for c in carriers if int(hashlib.sha256(c["id"].encode()).hexdigest()[:8], 16) % 100 < reserve_cut]
     generation = [c for c in carriers if int(hashlib.sha256(c["id"].encode()).hexdigest()[:8], 16) % 100 >= reserve_cut]
+    # İki cümlelik taşıyıcılar, ayrımdan sonra kendi içinde kurulur: bir cümle hem eğitime hem doğrulamaya düşmez.
+    generation = _pair_carriers(generation, v3["edge_pair_ratio"], seed + 3, v3["edge_pair_max_words"], info, "üretim")
+    reserve = _pair_carriers(reserve, v3["edge_pair_ratio"], seed + 4, v3["edge_pair_max_words"], info, "yedek")
     info["üretim"], info["yedek"] = len(generation), len(reserve)
     edge_train, edge_dev = _build_edge_sets(generation, reserve, ctx, v3, seed, info)
+    info["gürültü"] = dict(_add_noise(edge_train, v3["edge_noise_ratio"], seed + 5))
+    # Taşıyıcılar doğrulamayla ortak dizi paylaşmasa da aynı haberden iki cümlenin kaynakları aynı hatayı
+    # alınca (Mahkemesi'nde) ortak dizi doğabiliyor; hata eklendikten sonra bir kez daha süzülür.
+    edge_train, near = split_by_shared_run(edge_train, run_keys([r[f] for r in edge_dev for f in ("source", "target")]))
+    info["doğrulamayla_ortak_dizi_hatadan_sonra"] = len(near)
+    info["alan_eğitim"] = dict(Counter(r["extra"]["domain"] for r in edge_train))
+    info["alan_doğrulama"] = dict(Counter(r["extra"]["domain"] for r in edge_dev))
     stats["edge"] = info
-    write("edge_train_12k", edge_train)
+    # K30: D1'in uç durum taşıyıcıları yalnızca GECTurk'ten (haber); organik taşıyıcılı örnekler ayrı dosyada,
+    # yalnızca D2'de. Böylece D1 ile D2 arasındaki tek fark organik veri kalır (AS2).
+    write("edge_train_v3", [r for r in edge_train if r["extra"]["domain"] == "haber"])
+    write("edge_train_v3_organik", [r for r in edge_train if r["extra"]["domain"] == "organik"])
     write("edge_dev", edge_dev)
     if edge_only:
         stats_path.write_text(json.dumps(stats, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
         print(json.dumps(stats["edge"], ensure_ascii=False, indent=2))
         return
-
-    # 3. GPT GEC ve organik hatasız
-    info = {}
-    gpt = _gpt_rows(config, "train.csv", "train")
-    info["satır"] = len(gpt)
-    gpt, info["yineleme"] = dedupe_records(gpt)
-    gpt = _drop_leaks(gpt, config, against, info)
-    gpt = [r for r in gpt if is_good_pair(r["source"], r["target"], is_word)]
-    info["blok süzgeci"] = len(gpt)
-    random.Random(seed).shuffle(gpt)
-    # Karışık sırayla incelenir; kota dolunca durulur (hizalama yavaş). Bakılmayan satırlar hatasız havuzuna gider.
-    kept, rest, examined, rejected = [], [], 0, Counter()
-    for record in gpt:
-        if len(kept) >= v3["gpt_n"]:
-            rest.append(record)
-            continue
-        examined += 1
-        rewritten, ratio = edit_profile(record["source"], record["target"], v3["gpt_rewrite_threshold"])
-        if rewritten:
-            rejected["sözcük düzeyinde yeniden yazma"] += 1
-        elif ratio > v3["gpt_max_changed_ratio"]:
-            rejected["yoğunluk"] += 1
-        else:
-            kept.append(record)
-            continue
-        rest.append(record)
-    info["incelenen"], info["reddedilen"] = examined, dict(rejected)
-    if len(kept) < v3["gpt_n"]:
-        raise RuntimeError(f"GPT GEC: {v3['gpt_n']} çift gerekli, süzgeçten {len(kept)} geçti.")
-    gpt_train = [_normalized(r) for r in kept]
-    stats["gpt"] = info
-    write("gpt_train_v3", gpt_train)
-    clean_pool = [_normalized(r) for r in rest]
-    write("organic_clean_v3", _clean_examples(clean_pool, gpt_train, v3["clean_n"], is_word))
 
     # 4. Normalleştirilmiş doğrulama altınları (ikincil ölçüm; resmi altınlar değişmez)
     for name in ("gecturk_dev_2k", "gpt_dev", "oscar_dev"):

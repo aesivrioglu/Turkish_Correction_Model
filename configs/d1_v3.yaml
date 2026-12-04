@@ -5,4 +5,4 @@ mix:
   gecturk_label_ratio: 0.0          # K29: kural etiketi yok
   sources:
     - {file: gecturk_train_v3}
-    - {file: edge_train_12k}
+    - {file: edge_train_v3}                 # rapor 06: yalnızca haber taşıyıcılı uç durum (K30)

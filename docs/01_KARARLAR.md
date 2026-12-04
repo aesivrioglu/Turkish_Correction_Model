@@ -111,6 +111,12 @@ Yeni bedel: aktif çalışma tahmini 72 saatten 90–100 saate, GPU 10 saatten 2
 
 Yeni bedel: model eğitimde 70 kelimeden uzun OSCAR satırı görmez; çıkarımda uzun girdilerin cümlelere bölünmesi gerekir.
 
+**2026-12-04 notu (kullanıcı kararı, Kapı B):** `max_len` 512.
+
+- **Ölçüm (D2 v3, Mecellem tokenizer'ı, 63.901 örnek):** %95'lik dilim 194, %99'luk dilim 262, en uzun örnek 718 token (`outputs/lengths/d2_v3.json`).
+- **K11 yönteminden sapma:** K11'in %95 yöntemi 224 öneriyordu. Bu sınırda örneklerin %2,4'ü eğitimden çıkardı; çıkanlar da rapor 06'da bilerek eklenen uzun ve çok cümleli örneklerdi. 512'de yalnızca 5 örnek çıkıyor.
+- **Neden:** Bütün pilotlar 512 ile koştu; tepe bellek 13,3 GB'de kaldı. Pilot ile ana eğitim arasında bir şey değişmiyor.
+
 ### K12. Text Mining projesinden farklı model ailesi
 
 - **Karar:** Ana model Gemma ailesinden seçilmez. Adaylar Kumru-2B ve Qwen ailesinden küçük bir model.
@@ -187,6 +193,15 @@ Yeni bedel: model eğitimde 70 kelimeden uzun OSCAR satırı görmez; çıkarım
 
 Keşif fazı yalnızca doğrulama setlerinde yürür. Nihai yapılandırma test setleri açılmadan önce donar ve günlüğe yazılır. Her yapılandırma test setlerinde bir kez ölçülür; test sonucuna bakıp ayar değiştirilmez.
 
+**2026-12-04 notu (kullanıcı kararı):** Kapı B'nin parametreleri seçildi:
+
+- **Ana model:** Mecellem-Qwen3-1.7B-TR.
+- **Karışımlar:** D1 35.143 örnek (GECTurk 24.000, uç durum haber 11.143); D2 63.901 örnek (D1'e ek olarak uç durum organik 4.758, GPT GEC 18.000, organik hatasız 6.000).
+- **Eğitim:** `max_len` 512 (K11 notu), 1 epoch, learning rate 2e-4.
+- **Keşif listesi:** K25 notunda.
+
+Veri, pilot7 bir gerilemeyi göstermezse donar; Kapı B o zaman kapanır.
+
 ### K21. B planı: eğitimsiz değerlendirme çalışması
 
 - **Karar:** Üçüncü haftanın sonunda şunlardan biri geçerliyse proje eğitimsiz bir değerlendirme çalışmasına çevrilir: (a) D2 eğitimi tek oturuma sığmıyor ve veri küçültülünce doğrulama skoru çöküyor, (b) fp16 kararsızlığı iki adayda da çözülemiyor, (c) mini eğitimli model doğrulama setinde eğitimsiz halinden iyi değil.
@@ -231,6 +246,12 @@ Tarih: 2026-11-23 (kullanıcı onayıyla).
 - **Bedel:** Tahminen 7–12 GPU saati ve 10–15 saat ek çalışma. Film yorumu ve tweet alanı için doğrulama verisi olmadığından (K16) keşif yalnızca iki doğrulama setiyle yönlendirilir.
 
 **2026-12-02 notu (kullanıcı kararı):** Birinci teknik (sentetik gürültü) K30 ile ana karışıma taşındı; GPT GEC maddesi K28 ile düşmüştü. Kalan liste Kapı B'de yeniden yazılır.
+
+**2026-12-04 notu (kullanıcı kararı, Kapı B):** Keşif listesi üç tekniktir. Hepsi yalnızca doğrulama setlerinde ölçülür.
+
+1. **Boyut merdiveni:** Pilottaki iki küçük model (yaklaşık 0,2B ve 0,75B) D2 ile eğitilir. Raporlama amaçlıdır; araştırma sorusu 1'e cevap verir.
+2. **Nicemleme kıyası:** Çıkarımda fp16, 8-bit ve 4-bit karşılaştırılır. Raporlama amaçlıdır.
+3. **İki geçişli çıkarım:** Modelin çıktısı bir kez daha modele verilir. Seçim amaçlıdır; doğrulamada daha iyiyse nihai yapılandırmaya girer.
 
 ### K26. Verimlilik ve genellenebilirlik ölçümleri
 
@@ -289,6 +310,18 @@ Tarih: 2026-12-02 (kullanıcı kararı).
 - **D1 (2026-12-02, kullanıcı kararı asistana bıraktı):** Uç durum verisi D1'e de girer ve taşıyıcılar yalnızca GECTurk'ten alınır. İkisi de sentetik olduğu için D1 ile D2 arasındaki tek fark organik veri kalır; AS2'nin kıyası temiz olur.
 - **Öneri, onay bekliyor:** Kategoriler, sayılar, karışım (D1 36.000, D2 60.000), düzeltme işaretinin dışarıda bırakılması ve damıtmanın şimdilik kullanılmaması: `raporlar/05_uc_durum_verisi.md`; adımlar `gorevler/03b_uc_durum_verisi.md`.
 - **Bedel:** Yaklaşık 3–4 günlük ek iş; Kapı B ve H3 takvimi kayar. Sentetik hatalar gerçek hata dağılımını temsil etmeyebilir: oran sınırlı tutulur ve bütün doğrulama setlerinde yanlış düzeltme izlenir. Uç durum cümleleri test setlerine bakılarak seçilmez ve sızıntı taramasından geçer.
+
+**2026-12-04 notu (kullanıcı isteği: "genellenebilirliği düşürecek her nüansı veri setine ekleyelim"; rapor 06):**
+
+- **Yeni kategoriler:** organik hata dağılımı ve pilot6'nın doğrulama kaçırmalarına göre dört yeni kategori eklendi: özel ad eki uyumu, noktalama çevresinde boşluk ve soru işareti, cümle sınırı, boşluk hatası.
+- **Genişletilen kategoriler:**
+  - kesme eksik: aynı sözcükte küçük harf ve ASCII de var (`ankaraya`);
+  - Türkçe karakter: bütün cümle ASCII ve i yerine ı;
+  - büyük harf: unvan, yer, yapı ve kurum adlarının ikinci öğesi.
+- **Girdi biçimi:** iki cümlelik taşıyıcılar (%15) ve gürültü belirteçleri (eğitim örneklerinin %8'i: @kullanıcı, #etiket, adres, emoji).
+- **Organik taşıyıcılar:** kullanılmayan GPT GEC hedefleri de taşıyıcı oldu. Bu örnekler ayrı dosyada (`edge_train_v3_organik`) ve yalnızca D2'de. D1'in taşıyıcıları yukarıdaki notta olduğu gibi yalnızca GECTurk'ten; böylece D1 ile D2 arasındaki tek fark organik veri kalıyor.
+- **Taşıyıcı süzgeci:** bilinen bir özel adı kesmesiz ek almış cümleler (`Erdoğana`) taşıyıcı olmaz.
+- **Uç durum doğrulama seti:** iki alandan cümle içerir.
 
 ### K31. Eğitim hedefleri TDK'ye göre normalleştirilir
 

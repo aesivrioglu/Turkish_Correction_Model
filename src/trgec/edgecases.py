@@ -149,10 +149,13 @@ class Context:
              denetler: "hali" -> "halı" gibi geçerli başka bir kelimeye dönüşen hata üretilmez.
     proper_stems: havuzda kesmeyle ek almış özel adlar ("Ankara", "Türk"); "Ankaralı" gibi
              yapım ekli biçimlerin özel addan türediğini anlamak için.
+    is_predicate: sözcük çekimli bir yüklem olabilir mi (Zemberek); cümle sınırı hatası yalnızca
+             yüklemle biten cümlelerden sonra üretilir. Verilmezse her sözcük kabul edilir.
     """
 
     is_word: Callable[[str], bool]
     proper_stems: frozenset[str] = frozenset()
+    is_predicate: Callable[[str], bool] = lambda word: True
 
 
 # --- Sözcük listeleri (TDK kılavuzu ve sözlükle doğrulandı; rapor 05) -----------------------------
@@ -193,6 +196,18 @@ LANGUAGES = (
     "İspanyolca", "Japonca", "Çince", "Yunanca", "Latince", "Ermenice", "Korece", "Portekizce", "Osmanlıca",
 )
 NATIONS = ("Türk", "Alman", "İngiliz", "Fransız", "Rus", "Arap", "Japon", "Kürt", "Yunan", "Ermeni", "Amerikalı", "Avrupalı")
+
+# Çok sözcüklü adların büyük harfle başlayan ikinci öğesi (TDK, Büyük Harfler C.2, C.14, C.15, C.16; 2026-12-04).
+# Kişi adından sonraki unvanlar: Mustafa Efendi, Zeynep Hanım, Erol Bey. Akrabalık adları (teyze, abla)
+# bilerek yok: TDK onları küçük yazar (Ayşe teyzemin).
+TITLE_HEADS = ("Bey", "Hanım", "Efendi", "Paşa")
+# Yer adlarında tür bildiren ikinci isim (Van Gölü, Ege Denizi), mahalle-cadde-sokak adları ve yapı adları.
+# "il, ilçe, köy, belde" bilerek yok: TDK "Konya ili, Taflan köyü" diye küçük yazar.
+PLACE_HEADS = (
+    "Dağı", "Dağları", "Gölü", "Denizi", "Nehri", "Irmağı", "Boğazı", "Körfezi", "Kanalı", "Geçidi",
+    "Yarımadası", "Adası", "Ovası", "Yaylası", "Yakası", "Mahallesi", "Meydanı", "Bulvarı", "Caddesi",
+    "Sokağı", "Sarayı", "Köşkü", "Kalesi", "Köprüsü", "Kulesi", "Anıtı", "Camii",
+)
 _LANG_APOS_RE = re.compile(rf"\b({'|'.join(LANGUAGES)})[{_APOSTROPHES}]([{_LOWER}]+)")
 _LANG_WORD_RE = re.compile(rf"^({'|'.join(LANGUAGES)})([{_LOWER}]+)$")
 
@@ -453,7 +468,12 @@ def find_kesme_eksik(tokens, locked, ctx, rng) -> list[Candidate]:
                 # İyelik ekiyle biten ad (X Pastaneleri, Y Holdingi) iş yeri ya da kurum adı olabilir: hiç kullanılmaz.
                 if i > 1 or not ctx.is_word(tr_lower(previous)) or m.group(1)[-1] in "ıiuü":
                     continue
-        out.append((i, i + 1, [[lead + m.group(1) + m.group(3) + trail]]))
+        # Organik metinde kesmesi unutulan özel adların %44'ü küçük harfle de yazılmış (rapor 06):
+        # aynı sözcükte iki hata (ankaraya), bazen Türkçe karakter de yok (istanbulda -> İstanbul'da).
+        plain = m.group(1) + m.group(3)
+        lower = tr_lower(plain[:1]) + plain[1:]
+        options = [[lead + plain + trail], [lead + plain + trail], [lead + lower + trail], [lead + lower.translate(_FOLD_ASCII) + trail]]
+        out.append((i, i + 1, options))
     return out
 
 
@@ -598,10 +618,18 @@ def find_soru_eki(tokens, locked, ctx, rng) -> list[Candidate]:
     return out
 
 
+# Baştan sonra yalnızca ek gelebilir: kesmeyle (Bey'e, Gölü'nde) ya da iyelikten sonra kaynaştırma ünsüzüyle
+# (Bakanlığının, Kurumuyla). "Kuruluşları" (Kurulu + şları) ve "Beyoğlu" eşleşmez.
+_HEAD_RE = re.compile(rf"^({'|'.join(TITLE_HEADS + PLACE_HEADS + INSTITUTION_HEADS)})((?:[{_APOSTROPHES}][{_LOWER}]+|[nyl][{_LOWER}]*)?)$")
+
+
 def find_buyuk_harf(tokens, locked, ctx, rng) -> list[Candidate]:
     """Özel ad, dil ve millet adları ve belirli tarihteki ay adı büyük harfle başlar.
 
     Hata: küçük yazmak (Ankara'ya -> ankara'ya, Türkçe -> türkçe, 29 Ekim -> 29 ekim).
+    Çok sözcüklü adlarda ikinci öğe de büyük harfle başlar: kişi adından sonraki unvan (Zeynep
+    Hanım), yer ve yapı adlarında tür bildiren isim (Van Gölü, Galata Köprüsü, Nene Hatun Caddesi)
+    ve kurum adları (Ankara Üniversitesi). Hata: ikinci öğeyi küçük yazmak (Ahmet bey, Van gölü).
     Cümle başı GECTurk'te var (rule_23); burada yalnızca cümle içi.
     """
     out = []
@@ -612,7 +640,10 @@ def find_buyuk_harf(tokens, locked, ctx, rng) -> list[Candidate]:
         if i == 0:
             continue
         lowered = tr_lower(core[:1]) + core[1:]
-        if proper.match(core) or names.match(core):
+        prev_lead, prev_core, prev_trail = split_token(tokens[i - 1])
+        if _HEAD_RE.match(core) and i > 1 and prev_core[:1].isupper() and not prev_trail and not lead:
+            out.append((i, i + 1, [[lead + lowered + trail]]))
+        elif proper.match(core) or names.match(core):
             out.append((i, i + 1, [[lead + lowered + trail]]))
         elif month.match(core) and re.fullmatch(r"\d{1,2}", tokens[i - 1]):
             out.append((i, i + 1, [[lead + lowered + trail]]))
@@ -671,12 +702,36 @@ def find_yaygin_yanlis(tokens, locked, ctx, rng) -> list[Candidate]:
     return out
 
 
+def _dotless(word: str) -> str:
+    """i yerine ı (klavye dili karışınca): nedir -> nedır. Büyük İ dokunulmaz."""
+    return word.replace("i", "ı")
+
+
 def find_turkce_karakter(tokens, locked, ctx, rng) -> list[Candidate]:
-    """Türkçe karakter kullanmadan yazım (çok sık organik hata): geçmesini -> gecmesini."""
+    """Türkçe karakter hataları (organik metindeki düzenlemelerin %65'i; rapor 06).
+
+    Üç biçim:
+    - tek sözcük ASCII yazılmış: geçmesini -> gecmesini;
+    - bütün cümle ASCII yazılmış (organik kaynak cümlelerinin %29'unda hiç Türkçe karakter yok);
+      bunun bir kısmında i'ler de ı (klavye dili karışınca: "olumcul sılahın akıbetı nedır");
+    - tek sözcükte i yerine ı (Yenı, nedır), sonuç geçersiz kelimeyse.
+    Bütün cümle biçimi yalnızca henüz hiçbir yer değişmemişse ve üç sözcükte Türkçe karakter varsa.
+    """
     out = []
+    turkish = 0
     for i, lead, core, trail in _free_cores(tokens, locked):
         if _TURKISH_CHARS.search(core):
+            turkish += 1
             out.append((i, i + 1, [[lead + core.translate(_FOLD_ASCII) + trail]]))
+        if "i" in core and core.isalpha() and core.islower() and len(core) >= 4 and rng.random() < 0.35:
+            wrong = _dotless(core)
+            if not ctx.is_word(wrong):
+                out.append((i, i + 1, [[lead + wrong + trail]]))
+    if turkish >= 3 and not any(locked) and rng.random() < 0.3:
+        folded = [t.translate(_FOLD_ASCII) for t in tokens]
+        if rng.random() < 0.3:
+            folded = [_dotless(t) for t in folded]
+        return [(0, len(tokens), [folded])]
     return out
 
 
@@ -780,6 +835,150 @@ def find_bitisik_ayri(tokens, locked, ctx, rng) -> list[Candidate]:
     return out
 
 
+# --- Veri boşluklarından gelen kategoriler (2026-12-04, rapor 06) -------------------------------
+
+_PROPER_SUFFIX_RE = re.compile(rf"^([{_UPPER}][{_LOWER}]+)([{_APOSTROPHES}])([{_LOWER}]+)$")
+
+
+def find_ozel_ad_eki(tokens, locked, ctx, rng) -> list[Candidate]:
+    """Özel ada kesmeyle gelen ek adın okunuşuna uyar (TDK, Kesme İşareti; Ünlü Uyumu; Ünsüz Benzeşmesi).
+
+    Mehmet'te, Ankara'da, Berlin'in. Hata: ünlü uyumunu bozmak (Ankara'de), ünsüz benzeşmesini
+    bozmak (Mehmet'de), kaynaştırma ünsüzünü atmak ya da eklemek (Ankara'ın, Berlin'nin).
+    Yalnızca eki yazılışa göre de doğru olan ve q, w, x içermeyen adlar kullanılır: yabancı adın
+    okunuşu yazımdan kesin çıkmaz (Netflix'te yazılışa göre Netflix'de olurdu; böyle adlar elenir).
+    """
+    out = []
+    for i, lead, core, trail in _free_cores(tokens, locked):
+        m = _PROPER_SUFFIX_RE.match(core)
+        if not m:
+            continue
+        stem, apostrophe, suffix = m.groups()
+        lower = tr_lower(stem)
+        # Çoğul ekiyle biten ad çoğunlukla kurum ya da aile adıdır (Silahlı Kuvvetler'in): TDK'ye göre kesme almaz.
+        if re.search("[qwx]", lower) or stem in LANGUAGES or is_institution_like(stem) or re.search("l[ae]r$", lower):
+            continue
+        if fix_suffix(lower, suffix) != suffix:
+            continue
+        options = []
+        flipped = _flip_vowels(suffix)
+        if flipped != suffix:
+            options.append(flipped)
+        if suffix[0] in "dt":
+            options.append(("t" if suffix[0] == "d" else "d") + suffix[1:])
+        if lower[-1] in VOWELS and suffix[0] in "ny" and len(suffix) > 1 and suffix[1] in VOWELS:
+            options.append(suffix[1:])  # Ankara'nın -> Ankara'ın
+        if lower[-1] not in VOWELS and re.match("^[ıiuü]n", suffix):
+            options.append("n" + suffix)  # Berlin'in -> Berlin'nin
+        options = [o for o in dict.fromkeys(options) if o != suffix]
+        if options:
+            out.append((i, i + 1, [[lead + stem + apostrophe + o + trail] for o in options]))
+    return out
+
+
+_SPACED_PUNCT = ",.;:?!"
+
+
+def _plain_word(core: str) -> bool:
+    """Noktalama hatası için uygun sözcük: harfle biter, adres ya da kullanıcı adı değildir."""
+    return bool(core) and core[-1].isalpha() and not any(ch in core for ch in "/@#")
+
+
+def find_noktalama(tokens, locked, ctx, rng) -> list[Candidate]:
+    """Nokta, virgül, noktalı virgül, iki nokta, soru ve ünlem işareti kendinden önceki sözcüğe bitişik
+    yazılır; ardından bir boşluk bırakılır (TDK, Noktalama İşaretleri). Soru eki içeren cümle soru
+    işaretiyle biter. Organik kaynaklarda bu boşluk hataları 773 kez geçiyor, hedeflerde düzeltilmiş.
+
+    Hata: işaretten önce boşluk (geldim .), sonra boşluk yok (geldim,sonra), ikisi birden
+    (geldim ,sonra), soru işareti yerine nokta ya da hiç işaret yok (geliyor musun.).
+    Sayılardaki nokta ve virgül (3,5; 09.15; 1.000) ve adresler kullanılmaz.
+    """
+    out, final = [], []
+    n = len(tokens)
+    for i, lead, core, trail in _free_cores(tokens, locked):
+        if trail not in tuple(_SPACED_PUNCT) or not _plain_word(core):
+            continue
+        word = lead + core
+        (final if i == n - 1 else out).append((i, i + 1, [[word, trail]]))
+        if i + 1 < n and not locked[i + 1]:
+            following = tokens[i + 1]
+            if following[:1].isalpha() and not any(ch in following for ch in "/@#"):
+                out.append((i, i + 2, [[word + trail + following], [word, trail + following]]))
+    last = n - 1
+    if n >= 3 and not locked[last]:
+        lead, core, trail = split_token(tokens[last])
+        if trail == "?" and core and any(_MI_RE.match(tr_lower(split_token(t)[1])) for t in tokens[:-1] + [lead + core]):
+            out.append((last, last + 1, [[lead + core + "."], [lead + core]]))
+    # Her cümle noktayla bittiği için "geldim ." adayı her yerde var; başka aday varsa beşte bir şansla eklenir
+    # (organik kaynaklarda işaretten önce boşluk ile sonra boşluk yok oranı yaklaşık 2,5'e 1).
+    return out + final if not out or rng.random() < 0.2 else out
+
+
+_BOUNDARY_CONNECTORS = frozenset({
+    "ya", "ve", "ama", "fakat", "ancak", "çünkü", "veya", "yahut", "hem", "de", "da", "ki", "ile", "yani",
+    "oysa", "ise", "ne", "bir", "hatta", "üstelik", "yoksa", "sonra", "önce",
+})
+
+
+def find_cumle_siniri(tokens, locked, ctx, rng) -> list[Candidate]:
+    """İki cümlenin sınırı: cümle nokta, soru ya da ünlem işaretiyle biter, sonraki cümle büyük harfle
+    başlar (TDK, Büyük Harfler A; Nokta 1). Organik metinde sık: "koymuşlar fiyat" -> "koymuşlar. Fiyat".
+
+    Hata: sınırı silmek (işareti atıp sonraki cümleyi küçük harfle başlatmak). Kısaltma noktaları
+    (Dr., vb., TBMM.) kullanılmaz. Taşıyıcıların bir kısmı iki cümleden oluşur (prepare_data).
+    """
+    out = []
+    for i in range(len(tokens) - 1):
+        if locked[i] or locked[i + 1]:
+            continue
+        a_lead, a_core, a_trail = split_token(tokens[i])
+        b_lead, b_core, b_trail = split_token(tokens[i + 1])
+        if a_trail not in (".", "?", "!") or b_lead or len(a_core) < 3 or not _plain_word(a_core):
+            continue
+        if a_core.isupper() or not b_core[:1].isupper() or b_core.isupper() or not b_core.isalpha() and not _PROPER_SUFFIX_RE.match(b_core):
+            continue
+        # Sınır silinince iki cümle tek cümle gibi okunabiliyorsa (maddeydi. Ya da ... -> maddeydi ya da ...)
+        # doğru cevap belirsizleşir: ilk cümle yüklemle bitmeli, ikinci bağlayıcıyla başlamamalı.
+        if tr_lower(b_core) in _BOUNDARY_CONNECTORS or not ctx.is_predicate(a_core):
+            continue
+        lowered = tr_lower(b_core[:1]) + b_core[1:]
+        out.append((i, i + 2, [[a_lead + a_core, lowered + b_trail]]))
+    return out
+
+
+_CLITICS = frozenset({"de", "da", "te", "ta", "ki", "mi", "mı", "mu", "mü", "ise", "ile", "ya", "ve", "ken", "dir", "dır", "tir", "tır"})
+
+
+def find_bosluk(tokens, locked, ctx, rng) -> list[Candidate]:
+    """Boşluk hatası (klavye): iki sözcüğü birleştirmek (merasim salonu -> merasimsalonu) ya da bir
+    sözcüğü bölmek (ameliyat -> a meliyat). Sonuç geçersiz kelime olmalı. Bağlaç ve eklerin
+    (de/da, ki, mi, -ken) ve listedeki birleşiklerin bitişik ya da ayrı yazımı başka kategorilerde.
+    """
+    out = []
+    for i in range(len(tokens) - 1):
+        if locked[i] or locked[i + 1]:
+            continue
+        a_lead, a_core, a_trail = split_token(tokens[i])
+        b_lead, b_core, b_trail = split_token(tokens[i + 1])
+        if a_trail or b_lead or not (a_core.isalpha() and b_core.isalpha()) or not b_core.islower():
+            continue
+        if len(a_core) < 2 or len(b_core) < 2 or tr_lower(a_core) in _CLITICS or b_core in _CLITICS:
+            continue
+        if not ctx.is_word(tr_lower(a_core + b_core)):
+            out.append((i, i + 2, [[a_lead + a_core + b_core + b_trail]]))
+    for i, lead, core, trail in _free_cores(tokens, locked):
+        if len(core) >= 6 and core.isalpha() and core.islower():
+            k = rng.randrange(2, len(core) - 1)
+            left, right = core[:k], core[k:]
+            if right in _CLITICS or (ctx.is_word(left) and ctx.is_word(right)):
+                continue
+            out.append((i, i + 1, [[lead + left, right + trail]]))
+    # Birleştirme adayı neredeyse her cümlede çok; bölme ile eşit şansa yakın olsun diye seyreltilir.
+    merges = [c for c in out if c[1] - c[0] == 2]
+    splits = [c for c in out if c[1] - c[0] == 1]
+    return rng.sample(merges, min(len(merges), 3)) + splits[:3]
+
+
 FINDERS: dict[str, Callable] = {
     "kesme_eksik": find_kesme_eksik,
     "kesme_fazla": find_kesme_fazla,
@@ -794,6 +993,10 @@ FINDERS: dict[str, Callable] = {
     "klavye": find_klavye,
     "konusma_dili": find_konusma_dili,
     "bitisik_ayri": find_bitisik_ayri,
+    "ozel_ad_eki": find_ozel_ad_eki,
+    "noktalama": find_noktalama,
+    "cumle_siniri": find_cumle_siniri,
+    "bosluk": find_bosluk,
 }
 
 
@@ -825,6 +1028,28 @@ def collect_proper_stems(texts, min_count: int = 3) -> frozenset[str]:
                     break
     excluded = set(LANGUAGES) | set(INSTITUTION_HEADS)
     return frozenset(stem for stem, n in counts.items() if n >= min_count and stem not in excluded)
+
+
+_CASE_SUFFIXES = tuple(sorted({
+    "a", "e", "ya", "ye", "da", "de", "ta", "te", "dan", "den", "tan", "ten", "ın", "in", "un", "ün",
+    "nın", "nin", "nun", "nün", "ı", "i", "u", "ü", "yı", "yi", "yu", "yü", "la", "le", "yla", "yle",
+}, key=len, reverse=True))
+
+
+def missing_apostrophe(text: str, proper_stems: frozenset[str]) -> bool:
+    """Cümlede bilinen bir özel ad kesmesiz çekim eki almış mı (Erdoğana, Türkiyede)?
+
+    Taşıyıcı süzgeci için: hedefte böyle bir hata kalırsa model "buna dokunma" diye öğrenir.
+    Cümle başı ve yapım ekleri (Ankaralı, Türkler) bakılmaz.
+    """
+    for k, token in enumerate(text.split()):
+        core = split_token(token)[1]
+        if k == 0 or not core[:1].isupper() or any(a in core for a in _APOSTROPHES):
+            continue
+        for suffix in _CASE_SUFFIXES:
+            if core.endswith(suffix) and core[: -len(suffix)] in proper_stems:
+                return True
+    return False
 
 
 def candidate_spans(sentence: str, category: str, ctx: Context) -> list[tuple[int, int]]:

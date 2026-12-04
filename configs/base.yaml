@@ -51,24 +51,32 @@ sampling:
     gpt_rewrite_threshold: 0.4      # sözcük grubunda normalleştirilmiş harf uzaklığı; üstü yeniden yazma sayılır
     clean_n: 6000
     edge_reserve_percent: 15        # uç durum doğrulama seti için ayrılan taşıyıcı payı (kimliğe göre sabit)
-    edge_contrast_n: 3000           # dokunulmaz örnek: doğru uç durum içeren, değişmeden kalan cümle
+    edge_contrast_n: 3600           # dokunulmaz örnek: doğru uç durum içeren, değişmeden kalan cümle (rapor 06: 3.000 -> 3.600)
     edge_second_error_p: 0.35       # bir cümleye ikinci hata eklenme olasılığı
     edge_third_error_p: 0.1
     edge_dev_errors_per_category: 30
     edge_dev_contrast_per_category: 15
-    edge_quotas:                    # kategori başına hatalı cümle (birincil hata); toplam 9.000
-      kesme_eksik: 700
-      kesme_fazla: 800
+    edge_organic_carriers: 30000    # rapor 06: kullanılmayan GPT GEC hedeflerinden organik taşıyıcı (haber dışı yazı)
+    edge_pair_ratio: 0.15           # rapor 06: taşıyıcıların bu payı iki cümlelik taşıyıcıya çevrilir (çok cümleli girdi, cümle sınırı)
+    edge_pair_max_words: 60
+    edge_noise_ratio: 0.08          # rapor 06: eğitim örneklerinin bu payına @kullanıcı, #etiket, adres ya da emoji eklenir
+    edge_quotas:                    # kategori başına hatalı cümle (birincil hata); toplam 12.300 (rapor 06; önceki 9.000)
+      kesme_eksik: 900              # 700 -> 900: aynı sözcükte küçük harf ve ASCII birleşimi eklendi
+      kesme_fazla: 1100             # 800 -> 1.100: pilot6'da en zayıf kategori (R %53)
       sayi_eki: 700
       kisaltma_eki: 400
       ki_eki: 700
       soru_eki: 600
-      buyuk_harf: 900
+      buyuk_harf: 1000              # 900 -> 1.000: unvan, yer, yapı ve kurum adlarının ikinci öğesi eklendi
       alinti_uyum: 500
       yaygin_yanlis: 900
-      turkce_karakter: 900
+      turkce_karakter: 1100         # 900 -> 1.100: bütün cümle ASCII ve i yerine ı eklendi
       klavye: 700
       konusma_dili: 500
+      ozel_ad_eki: 500              # yeni (rapor 06): Mehmet'de, Ankara'ye, Berlin'nin
+      noktalama: 700                # yeni: geldim ., geldim,sonra, geliyor musun.
+      cumle_siniri: 700             # yeni: koymuşlar fiyat -> koymuşlar. Fiyat
+      bosluk: 600                   # yeni: merasimsalonu, a meliyat
       bitisik_ayri: 700
 
 model:
@@ -93,7 +101,7 @@ baselines:
     max_new_tokens: 256             # yayımlanmadı; model zaten çoğunlukla 48 tokenda kendisi bitiriyor (rapor 02)
 
 training:
-  max_len: null                    # Kapı B: seçilen modelde ölçülüp %95'lik dilime göre konur (K11)
+  max_len: 512                     # Kapı B (2026-12-04, kullanıcı kararı; K11 notu): D2'de %99'luk dilim 262, 512'de 5 örnek çıkar
   max_len_ceiling: 512              # K11 (2026-11-23 notu): pilotta bütün adaylar için tavan; aşan örnek elenir
   lora_r: 16
   lora_alpha: 32

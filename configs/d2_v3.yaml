@@ -6,6 +6,7 @@ mix:
   gecturk_label_ratio: 0.0          # K29: kural etiketi yok
   sources:
     - {file: gecturk_train_v3}
-    - {file: edge_train_12k}
+    - {file: edge_train_v3}                 # rapor 06: haber taşıyıcılı uç durum (D1 ile aynı)
+    - {file: edge_train_v3_organik}         # rapor 06: organik taşıyıcılı uç durum; yalnızca D2 (K30)
     - {file: gpt_train_v3}
     - {file: organic_clean_v3}

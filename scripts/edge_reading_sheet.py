@@ -5,7 +5,7 @@ hedeflerin TDK'ye uyduğunu ve üretilen hataların gerçekten hata olduğunu g�
 
 Tablo kategoriye göre sıralıdır: her kategoride önce hatalı cümleler, sonra dokunulmaz
 cümleler (model hiçbir şeyi değiştirmemeli). Değişen ya da dikkat edilecek sözcükler cümle
-içinde [köşeli ayraç] ile işaretlenir. Okuyan kişi iki sütunu "e" ya da "h" ile doldurur.
+içinde [köşeli ayraç] ile işaretlenir; cümlelerde köşeli ayraç geçiyorsa ⟦ ⟧ kullanılır. Okuyan kişi iki sütunu "e" ya da "h" ile doldurur.
 
 Dokunulmaz cümlelerde dikkat edilecek yer, veriyi üreten bulucularla yeniden bulunur. Bunun için
 Zemberek ve özel ad gövdeleri gerekir; gövdeler veri üretimindeki havuzdan değil, mevcut
@@ -30,19 +30,23 @@ from trgec.edgecases import FINDERS, Context, candidate_spans, collect_proper_st
 
 # Kategori adı ve okurken neye bakılacağı (TDK Yazım Kılavuzu; rapor 05, bölüm 10).
 CATEGORY_GUIDE = {
-    "kesme_eksik": ("Özel ada gelen ek", "Özel ada gelen çekim eki kesmeyle ayrılır (Ankara'ya). Kurum adlarında kesme yoktur."),
+    "kesme_eksik": ("Özel ada gelen ek", "Özel ada gelen çekim eki kesmeyle ayrılır (Ankara'ya). Hatalı biçim küçük harfli ya da ASCII de olabilir (ankaraya, istanbulda). Kurum adlarında kesme yoktur."),
     "kesme_fazla": ("Gereksiz kesme", "Kurum adına, dil adına (Türkçede), yapım ve çokluk ekine (Ankaralı, Türkler) kesme konmaz."),
     "sayi_eki": ("Sayıya gelen ek", "Ek sayının okunuşuna uyar (1990'da, 2023'te, 2'nci). Üleştirme yazıyla yazılır (ikişer)."),
     "kisaltma_eki": ("Kısaltmaya gelen ek", "Ek son harfin okunuşuna uyar: TDK'nin (ke-nin), CHP'yi (pe-yi)."),
     "ki_eki": ("-ki eki", "Sıfat yapan -ki bitişik yazılır (evdeki). Yalnız dünkü, bugünkü, öbürkü uyuma girer."),
     "soru_eki": ("Soru eki", "mı/mi ayrı yazılır ve önceki sözcüğe uyar; sonraki ekler ona bitişir (gelecek misin)."),
-    "buyuk_harf": ("Büyük harf", "Özel ad, dil ve millet adı, belirli tarihteki ay adı büyük harfle başlar (29 Ekim)."),
+    "buyuk_harf": ("Büyük harf", "Özel ad, dil ve millet adı, belirli tarihteki ay adı büyük harfle başlar (29 Ekim). Unvan ve adın ikinci öğesi de: Zeynep Hanım, Van Gölü, Galata Köprüsü, Ankara Üniversitesi (Konya ili, Ayşe teyze küçük)."),
     "alinti_uyum": ("Alıntı kelimede ek uyumu", "Son sesi ince okunan alıntı kelimeler ince ek alır (saate, kontrolü, kalbi)."),
     "yaygin_yanlis": ("Sık yanlış yazılan kelime", "Sözlükteki biçim doğrudur (herkes, yalnız, tabii ki, birdenbire)."),
-    "turkce_karakter": ("Türkçe karakter", "ç, ğ, ı, ö, ş, ü yerine ASCII harf yazılmış."),
+    "turkce_karakter": ("Türkçe karakter", "ç, ğ, ı, ö, ş, ü yerine ASCII harf yazılmış; bazen bütün cümle, bazen i yerine ı (nedır)."),
     "klavye": ("Klavye hatası", "Komşu tuş, harf düşmesi, harf ikilenmesi ya da iki harfin yer değiştirmesi."),
     "konusma_dili": ("Konuşma dili", "Konuşma biçimi yazıya geçmiş: geliyom, yapcam, bi, napıyorsun."),
     "bitisik_ayri": ("Bitişik ve ayrı yazım", "her şey, bir şey, on beş ayrı yazılır; -ken bitişik yazılır (gelirken)."),
+    "ozel_ad_eki": ("Özel ada gelen ekin uyumu", "Ek adın okunuşuna uyar: Mehmet'te, Ankara'da, Berlin'in (Mehmet'de, Ankara'ye yanlış)."),
+    "noktalama": ("Noktalama ve boşluk", "İşaret önceki sözcüğe bitişik, sonrasında bir boşluk; soru eki olan cümle soru işaretiyle biter."),
+    "cumle_siniri": ("Cümle sınırı", "Cümle noktayla biter, sonraki cümle büyük harfle başlar (koymuşlar. Fiyat)."),
+    "bosluk": ("Boşluk hatası", "İki sözcük birleşmiş ya da bir sözcük bölünmüş (merasimsalonu, a meliyat)."),
 }
 
 COLUMNS = [
@@ -51,13 +55,18 @@ COLUMNS = [
 ]
 
 
+# İşaret çifti: cümlelerde geçmeyen ilk çift kullanılır (organik cümlelerde köşeli ayraç olabiliyor).
+MARKERS = (("[", "]"), ("⟦", "⟧"), ("«", "»"))
+OPEN, CLOSE = MARKERS[0]
+
+
 def bracket(tokens: list[str], spans: list[tuple[int, int]]) -> str:
-    """Sözcük aralıklarını köşeli ayraçla işaretleyip cümleyi geri birleştirir."""
+    """Sözcük aralıklarını işaret çiftiyle ([...] ya da ⟦...⟧) işaretleyip cümleyi geri birleştirir."""
     out = list(tokens)
     for start, end in spans:
         if start < end:
-            out[start] = "[" + out[start]
-            out[end - 1] = out[end - 1] + "]"
+            out[start] = OPEN + out[start]
+            out[end - 1] = out[end - 1] + CLOSE
     return " ".join(out)
 
 
@@ -114,13 +123,17 @@ def main() -> None:
 
     processed = Path(load_config(args.config)["paths"]["processed"])
     records = read_jsonl(processed / f"{args.name}.jsonl")
-    if any("[" in r["source"] + r["target"] or "]" in r["source"] + r["target"] for r in records):
-        raise SystemExit("Cümlelerde köşeli ayraç var; işaretleme karışır. Başka bir işaret seçilmeli.")
+    global OPEN, CLOSE
+    text = "".join(r["source"] + r["target"] for r in records)
+    free = [pair for pair in MARKERS if pair[0] not in text and pair[1] not in text]
+    if not free:
+        raise SystemExit("Cümlelerde bütün işaret çiftleri geçiyor; işaretleme karışır.")
+    OPEN, CLOSE = free[0]
 
-    from trgec.quality import zemberek_word_checker
+    from trgec.quality import zemberek_predicate_checker, zemberek_word_checker
 
-    stem_texts = [r["target"] for name in ("gecturk_train_v3", "edge_train_12k") for r in read_jsonl(processed / f"{name}.jsonl")]
-    ctx = Context(is_word=zemberek_word_checker(), proper_stems=collect_proper_stems(stem_texts))
+    stem_texts = [r["target"] for name in ("gecturk_train_v3", "edge_train_v3") for r in read_jsonl(processed / f"{name}.jsonl")]
+    ctx = Context(is_word=zemberek_word_checker(), proper_stems=collect_proper_stems(stem_texts), is_predicate=zemberek_predicate_checker())
     rows, unmarked = rows_for(records, ctx)
 
     out = Path(args.out)
@@ -131,7 +144,7 @@ def main() -> None:
         writer.writerow(COLUMNS)
         writer.writerows(rows)
     errors = sum(1 for row in rows if row[3] == "hatalı")
-    print(f"{out}: {len(rows)} satır ({errors} hatalı, {len(rows) - errors} dokunulmaz); yeri bulunamayan dokunulmaz: {unmarked}")
+    print(f"{out}: {len(rows)} satır ({errors} hatalı, {len(rows) - errors} dokunulmaz); yeri bulunamayan dokunulmaz: {unmarked}; işaret: {OPEN} {CLOSE}")
 
 
 if __name__ == "__main__":
