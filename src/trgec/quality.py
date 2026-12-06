@@ -315,6 +315,42 @@ def zemberek_aux_lemma() -> Callable[[str], str | None]:
     return aux_lemma
 
 
+_PERSON_RE = re.compile(r"A[123](?:sg|pl)")
+
+
+def zemberek_verb_info() -> Callable[[str], tuple[frozenset[str], frozenset[str]]]:
+    """Sözcüğün yüklem olarak kişi ekleri ve fiil kökleri: geliyorum -> ({A1sg}, {gel}).
+
+    v4 ek kategorisi zamir + de/da için (K32 ek notu): "ben de geliyorum" bağlaçtır, çünkü yüklemin
+    kişi eki zamirle uyuyor; "oda" ancak yüklem canlı bir özne istiyorsa "o da" olmalıdır (o da geldi).
+    Kişi eki, çözümlemede son "Verb" parçasından sonra aranır: öğrenciyim -> A1sg (ad + ek-fiil).
+    Yalnızca çekimli biçimler sayılır: fiilden sonra ad, sıfat ya da zarf türeyen çözümlemeler
+    (yapmak, edip, geldiği) yüklem değildir.
+    """
+    morphology = _zemberek_morphology()
+
+    @lru_cache(maxsize=None)
+    def verb_info(word: str) -> tuple[frozenset[str], frozenset[str]]:
+        if not word.isalpha():
+            return frozenset(), frozenset()
+        persons, lemmas = set(), set()
+        for analysis in morphology.analyze(tr_lower(word)):
+            text = analysis.format_string()
+            if "Verb" not in text:
+                continue
+            tail = text[text.rfind("Verb"):]
+            if "→" in tail:  # çekimsiz: fiilden ad, sıfat ya da zarf türemiş (yapmak, edip, geldiği)
+                continue
+            persons.update(_PERSON_RE.findall(tail))
+            head = text[1:].split("]", 1)[0]  # "gelmek:Verb"
+            if head.endswith(":Verb"):
+                lemma = head[: -len(":Verb")]
+                lemmas.add(lemma[:-3] if lemma.endswith(("mek", "mak")) else lemma)
+        return frozenset(persons), frozenset(lemmas)
+
+    return verb_info
+
+
 def zemberek_locative_checker() -> Callable[[str], bool]:
     """Sözcük bulunma ekiyle bitiyor mu (evde, seferde, Çanakkale'de)? v4'teki de/da dokunulmaz örnekleri için."""
     morphology = _zemberek_morphology()

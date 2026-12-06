@@ -365,3 +365,115 @@ def test_target_errors():
     assert errors("Bu bir varoluş meselesi.") == []
     assert errors("Bölgede büyük bir afet yaşandı.") == []
     assert errors("Bugün #üstüste paylaştı.") == []
+
+
+# --- v4 ek kategoriler (K32 ek notu, rapor 08 bölüm 7) ---------------------------------------------
+
+# Testte Zemberek yerine küçük bir sözlük: sözcük -> (kişi ekleri, fiil kökleri).
+_VERBS = {
+    "geliyorum": ({"A1sg"}, {"gel"}), "gördün": ({"A2sg"}, {"gör"}), "geldi": ({"A3sg"}, {"gel"}),
+    "seviyor": ({"A3sg"}, {"sev"}), "kalıyoruz": ({"A1pl"}, {"kal"}), "kalsın": ({"A3sg"}, {"kal"}),
+    "güzeldi": ({"A3sg"}, set()), "öğrenciyim": ({"A1sg"}, set()),
+}
+VERB_CTX = Context(
+    is_word=lambda w: w in {"gelecek", "olacak"}, proper_stems=frozenset({"Moğolistan", "Türkiye", "Ankara"}),
+    verb_info=lambda w: tuple(frozenset(x) for x in _VERBS.get(w, (set(), set()))),
+)
+
+
+def test_zamir_dada_uses_context():
+    assert all_outputs("Ben de geliyorum.", "zamir_dada", ctx=VERB_CTX) == {"Bende geliyorum."}
+    assert all_outputs("Sen de mi gördün?", "zamir_dada", ctx=VERB_CTX) == {"Sende mi gördün?"}
+    assert all_outputs("Partiye o da geldi.", "zamir_dada", ctx=VERB_CTX) == {"Partiye oda geldi."}
+    assert all_outputs("Bu da bir sorun.", "zamir_dada", ctx=VERB_CTX) == {"Buda bir sorun."}
+    # Bitişik biçimin de doğru bir okuması varsa hata üretilmez: "oda güzeldi", "bizde kalıyoruz".
+    assert one("O da güzeldi.", "zamir_dada", ctx=VERB_CTX) is None
+    assert one("Biz de kalıyoruz.", "zamir_dada", ctx=VERB_CTX) is None
+    # Kişi eki uymuyorsa (ben de ... geldi) bağlaç okuması kesin değil.
+    assert one("Ben de geldi.", "zamir_dada", ctx=VERB_CTX) is None
+
+
+def test_pronoun_locative_contrast():
+    from trgec.edgecases import pronoun_locative_contrast
+
+    assert pronoun_locative_contrast("Kitap bende kalsın.", VERB_CTX)
+    assert pronoun_locative_contrast("Aynı dert bende de var.", VERB_CTX)
+    assert pronoun_locative_contrast("Bu oda çok güzeldi.", VERB_CTX)
+    assert pronoun_locative_contrast("Oda arkadaşım geldi.", VERB_CTX)
+    assert not pronoun_locative_contrast("Bende geliyorum.", VERB_CTX)  # hedefte kalmış bir yanlış
+    assert not pronoun_locative_contrast("Ben de geliyorum.", VERB_CTX)  # eş biçim yok
+    # Belirsiz kullanımlar seçilmez: yanlış olabilirler (bende yapmak istiyorum, onlarda doymuyor).
+    assert not pronoun_locative_contrast("Oda çok güzeldi.", VERB_CTX)
+    assert not pronoun_locative_contrast("Pilavı yaptım, onlarda doymuyor.", VERB_CTX)
+    # Cümlenin başka yerinde zamirle uyan yüklem varsa (bende ... geliyorum) seçilmez.
+    assert not pronoun_locative_contrast("Bende de var, ben de geliyorum.", VERB_CTX)
+
+
+def test_tabii_and_tabi_contrast():
+    from trgec.edgecases import tabi_contrast
+
+    assert all_outputs("Tabii, seni de bekliyoruz.", "tabii") == {"Tabi, seni de bekliyoruz."}
+    assert tabi_contrast("Bu gelirler vergiye tabi değil.")
+    assert tabi_contrast("Kurallara tabi olmak zorundayız.")
+    assert tabi_contrast("Sınava tabi tutuldu.")
+    # tabii'nin yanlış yazımı olabilecekler seçilmez.
+    assert not tabi_contrast("Başka bir hata tabi.")
+    assert not tabi_contrast("Yine de tabi bana sorsalar.")
+    assert not tabi_contrast("Tabi ki gelirim.")
+    assert not tabi_contrast("Tabi, ne zaman istersen.")
+
+
+def test_kesme_cok_ek_only_stacked_suffixes():
+    outputs = all_outputs("Kül Tigin anıtı Moğolistan'dadır.", "kesme_cok_ek", ctx=VERB_CTX)
+    assert outputs and outputs <= {"Kül Tigin anıtı Moğolistandadır.", "Kül Tigin anıtı moğolistandadır."}
+    assert all_outputs("Türkiye'deki seçimler yaklaşıyor.", "kesme_cok_ek", ctx=VERB_CTX) <= {"Türkiyedeki seçimler yaklaşıyor.", "türkiyedeki seçimler yaklaşıyor."}
+    # Tek ek kesme_eksik'in işi; bu kategori aday bulmaz.
+    assert one("Dün Ankara'ya gittik.", "kesme_cok_ek", ctx=VERB_CTX) is None
+
+
+def test_sosyal_kisaltma_and_konusma_kalip():
+    assert all_outputs("Selam, nasılsın?", "sosyal_kisaltma") == {"Slm, nasılsın?"}
+    assert all_outputs("Ne haber?", "sosyal_kisaltma") == {"Nbr?"}
+    assert all_outputs("Bu iş tamam.", "sosyal_kisaltma") == {"Bu iş tmm."}
+    assert all_outputs("Bunu deyip gitti.", "konusma_kalip") == {"Bunu diyip gitti."}
+    assert all_outputs("Bu doğru değil mi?", "konusma_kalip") <= {"Bu doğru deil mi?", "Bu doğru diil mi?", "Bu doğru deyil mi?", "Bu doğru di mi?"}
+    # Ekli biçimler listede yoksa dokunulmaz (mesajı -> msjı üretilmez).
+    assert one("Mesajı okudum.", "sosyal_kisaltma") is None
+
+
+def test_konusma_gelecek():
+    assert all_outputs("Yarın geleceğim.", "konusma_gelecek", ctx=VERB_CTX) == {"Yarın gelicem.", "Yarın gelecem."}
+    assert all_outputs("Bunu yapacağız.", "konusma_gelecek", ctx=VERB_CTX) == {"Bunu yapıcaz.", "Bunu yapacaz."}
+    assert all_outputs("Her şey olacak.", "konusma_gelecek", ctx=VERB_CTX) == {"Her şey olucak.", "Her şey olcak."}
+    # Ad olan "gelecek" (istikbal) bozulmaz.
+    assert one("Gelecek güzel görünüyor.", "konusma_gelecek", ctx=VERB_CTX) is None
+
+
+def test_bitisik_kalip():
+    assert all_outputs("Hoş geldin!", "bitisik_kalip") == {"Hoşgeldin!"}
+    assert all_outputs("Şu an evdeyim.", "bitisik_kalip") == {"Şuan evdeyim."}
+    assert all_outputs("Bu ne kadar güzel.", "bitisik_kalip") == {"Bu nekadar güzel."}
+    # Kalıp dışındaki ikililer (ne güzel, her şey) bu kategorinin işi değil.
+    assert one("Bu ne güzel.", "bitisik_kalip") is None
+
+
+def test_target_errors_v4_additions():
+    from trgec.edgecases import target_errors
+
+    def errors(text):
+        return target_errors(text, _AUX.get, AUX_CTX.is_word, VERB_CTX.verb_info)
+
+    assert errors("Şuan çok mutluyum.") == ["şuan"]
+    assert errors("Tabi ki gelirim.") == ["tabi"]
+    assert errors("Bende geliyorum.") == ["bende (bağlaç)"]
+    assert errors("Kitap bende kalsın.") == []
+    assert errors("Bu gelir vergiye tabi değil.") == []
+    # verb_info verilmezse (eski çağrı) bağlam denetimi yapılmaz.
+    assert target_errors("Bende geliyorum.", _AUX.get, AUX_CTX.is_word) == []
+
+
+def test_new_v4_categories_are_not_in_v3():
+    from trgec.edgecases import FINDERS, V3_CATEGORIES
+
+    new = {"zamir_dada", "kesme_cok_ek", "sosyal_kisaltma", "konusma_gelecek", "konusma_kalip", "bitisik_kalip", "tabii"}
+    assert new <= set(FINDERS) and not new & set(V3_CATEGORIES)

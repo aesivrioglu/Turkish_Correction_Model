@@ -50,6 +50,16 @@ CATEGORY_GUIDE = {
     # v4 (K32, rapor 08)
     "yardimci_fiil": ("etmek ve olmak birleşikleri", "Ses olayı yoksa ayrı (fark etti, var olan), varsa bitişik (kaybetti, hissetti, kaydoldu)."),
     "de_da": ("Bağlaç de/da ve bulunma eki", "Bağlaç de/da ayrı yazılır (evde de), bulunma eki bitişik (Çanakkale'de, seferde). Cümle olduğu gibi kalmalı."),
+    # v4 ek (K32 ek notu, rapor 08 bölüm 7)
+    "zamir_dada": ("Zamir + bağlaç de/da", "Bağlaç zamirden ayrı yazılır: ben de geliyorum, o da geldi. Bitişik biçim (bende, oda) başka bir kelimedir; karar bağlamdan verilir."),
+    "zamir_dada_es": ("bende, oda, bizde (doğru kullanım)", "Bulunma eki ya da oda adı: kitap bende kalsın, oda çok güzeldi. Cümle olduğu gibi kalmalı."),
+    "kesme_cok_ek": ("Özel ada gelen birden çok ek", "Özel ada gelen ekler kesmeyle ayrılır, ek birden çok olsa da: Moğolistan'dadır, Türkiye'deki, Türkiye'mizin."),
+    "sosyal_kisaltma": ("Sosyal medya kısaltması", "Kısaltma açık yazılır: slm -> selam, tşk -> teşekkürler, nbr -> ne haber, tmm -> tamam."),
+    "konusma_gelecek": ("Gelecek zamanın konuşma dili yazımı", "Gelecek zaman eki -acak/-ecek yazılır: yapacağım (yapıcam, yapacam değil), olacak (olucak, olcak değil)."),
+    "konusma_kalip": ("Konuşma dili yazımı (sözcük listesi)", "Sözlükteki biçim doğrudur: burada, değil, deyip, herhalde, falan, merhaba, ne oldu."),
+    "bitisik_kalip": ("Ayrı yazılan kalıplar", "Ayrı yazılır: hoş geldin, şu an, ne kadar, ne zaman, her gün, her yer, iyi ki, geçmiş olsun, bir sürü, üst üste."),
+    "tabii": ("tabii ve tabi", "Elbette anlamında tabii (iki i); tabi bağlı demektir (kurallara tabi). Karar bağlamdan verilir."),
+    "tabi_es": ("tabi (bağlı) doğru kullanım", "vergiye tabi, kurallara tabi olmak: doğru. Cümle olduğu gibi kalmalı."),
 }
 
 COLUMNS = [
@@ -133,12 +143,12 @@ def main() -> None:
         raise SystemExit("Cümlelerde bütün işaret çiftleri geçiyor; işaretleme karışır.")
     OPEN, CLOSE = free[0]
 
-    from trgec.quality import zemberek_aux_lemma, zemberek_predicate_checker, zemberek_word_checker
+    from trgec.quality import zemberek_aux_lemma, zemberek_predicate_checker, zemberek_verb_info, zemberek_word_checker
 
     stem_texts = [r["target"] for name in ("gecturk_train_v3", "edge_train_v3") for r in read_jsonl(processed / f"{name}.jsonl")]
     ctx = Context(
         is_word=zemberek_word_checker(), proper_stems=collect_proper_stems(stem_texts),
-        is_predicate=zemberek_predicate_checker(), aux_lemma=zemberek_aux_lemma(),
+        is_predicate=zemberek_predicate_checker(), aux_lemma=zemberek_aux_lemma(), verb_info=zemberek_verb_info(),
     )
     rows, unmarked = rows_for(records, ctx)
 

@@ -27,6 +27,8 @@ v3 dosyalarının hiçbiri değişmedi. D1 ve D2 Kapı B'de dondukları gibi dur
 
 D2-v4 toplamı: 63.901 + 4.399 + 2.800 − 117 = **70.983** örnek. Bu yaklaşık 4.440 adım ve T4'te 3,7 saat demek.
 
+> **Güncel durum:** Bu bölümdeki sayılar ilk sürüme ait. Aynı gün, koşudan önce yedi kategori eklendi ve temizlik genişledi (K32 ek notu). Güncel sayılar bölüm 7.4'te: `v4_haric` 239, `edge_train_v4_ek` 5.802, `edge_dev_v4` 724, D2-v4 73.863.
+
 ### 2.1 Hedef temizliği
 
 `trgec.edgecases.target_errors` bağlama bakmadan kesin söylenebilen yanlışları arar:
@@ -103,4 +105,133 @@ Tek Kaggle oturumunda sırayla:
 1. D2-v4 eğitimi ve doğrulama tahminleri (`configs/d2_v4.yaml`).
 2. D2 ve D1'in hazır adaptörleriyle doğrulama tahminleri. Üretim sınırı 512, yeni set `edge_dev_v4` dahil, koşu adı eki `__n512`. Bu adım için adaptörler özel bir Kaggle veri setinden (`trgec-adaptorler`) okunur (`run_pilot.py --adapter-from`).
 
-Tahmini süre yaklaşık 5 saat.
+Tahmini süre yaklaşık 5 saat (ek kategorilerle yaklaşık 5,3 saat).
+
+## 7. Ek kategoriler (K32 ek notu, 2026-12-06)
+
+D2-v4 koşmadan önce kullanıcı D2'yi yerelde elle denedi (`scripts/correct.py`). Kaçırılanlar:
+- `Oda beni seviyor`, `oda bizimle geldi` (doğrusu `o da`);
+- `Moğolistandadır` (doğrusu `Moğolistan'dadır`).
+
+Kullanıcı ayrıca Türkçede sık yapılan hataların araştırılmasını, veride olmayanların eklenmesini istedi. Özellikle bağlama bağlı olanlar. Bu bölüm o analizi ve eklenenleri anlatır. Test setleri açılmadı.
+
+### 7.1 Gerçek metinde hata türleri ve eğitimdeki karşılıkları
+
+`scripts/error_profile.py` her kaynak-hedef çiftinin sözcük farklarını kurallarla türlere ayırır.
+- **Gerçek metin:** OSCAR GEC eğitim havuzunun 14.000 hatalı cümlesi. Eğitimde yok; test setleriyle çakışması taranmış (rapor 04). Altınları kirli, ama kaynak cümleler gerçek web metni.
+- **Eğitim:** D2-v4'ün yedi dosyası.
+
+Pay: o kaynaktaki bütün düzenlemelerin yüzdesi.
+
+| Tür | OSCAR havuzu % | `oscar_dev` % | `gpt_dev` % | Eğitimde düzenleme |
+| --- | --- | --- | --- | --- |
+| Türkçe karakter (`cok → çok`) | 81,0 | 80,7 | 69,2 | 48.892 |
+| Harf hatası | 5,0 | 4,6 | 9,9 | 11.463 |
+| Büyük harf | 4,3 | 4,6 | 5,5 | 5.996 |
+| Bağlaç de/da bitişik | 3,7 | 3,4 | 1,5 | 5.042 |
+| Soru eki bitişik | 1,7 | 2,3 | 0,3 | 1.398 |
+| Konuşma dili (`geliyo`, `bi`) | 1,4 | 1,5 | 0,5 | 1.277 |
+| Eksik kesme | 0,6 | 0,5 | 0,9 | 1.613 |
+
+**Sonuç:** Gerçek metindeki hataların büyük kısmını oluşturan türler eğitimde zaten bol. Boşluklar sık türlerde değil, bu türlerin içindeki belirli kalıplarda.
+
+En sık düzenlemeler tek tek okununca şu kalıplar öne çıktı:
+- sosyal medya kısaltmaları (`slm → Selam` 23 kez, `cvp`, `msj`, `tlf`, `mrb`, `tşk`);
+- gelecek zamanın konuşma dili yazımı (`olucak`, `yapıcam`, `gelicem`, `olcak`);
+- konuşma dili sözcükleri (`deil`, `diyip`, `heralde`, `felan`, `meraba`).
+
+Bunların her birinin eğitimde 0 ile 3 arasında örneği var.
+
+### 7.2 Aday kategoriler
+
+| Aday | OSCAR havuzunda hatalı biçimli cümle | Eğitimde düzeltme (önce → sonra) | Karar |
+| --- | --- | --- | --- |
+| Zamir + de/da (`oda`, `bende`) | 511* | 306 → 606 | Eklendi; bağlama bağlı, karşıtlı |
+| Çok ekli kesme (`Moğolistandadır`) | 523* | 95 → 243** | Eklendi |
+| Sosyal medya kısaltması (`slm`, `tşk`) | 140 | **8** → 511 | Eklendi |
+| Gelecek zaman, konuşma dili (`yapıcam`) | 290 | 120 → 384** | Eklendi |
+| Konuşma dili sözcükleri (`deil`, `diyip`) | 308 | 426 → 667 (önce çoğu `burda`, `orda`) | Eklendi, küçük kota |
+| Bitiştirilen kalıplar (`şuan`, `nekadar`) | 135 | 44 → 539 | Eklendi |
+| `tabii` / `tabi` | 89* | 82 → 339 (önce yalnızca `tabii ki`) | Eklendi; bağlama bağlı, karşıtlı |
+| Ünsüz benzeşmesi (`sokakdan`) | 271 | 613 → 619 | Eklenmedi: zaten kapsanıyor |
+
+\* Düzenli ifadeyle sayıldı; doğru kullanımlar da sayılmış olabilir (`bende kalsın`, `oda`, `vergiye tabi`).
+
+\*\* Düzenli ifade yalnızca bazı ek biçimlerini sayıyor (`-daki`, `-dadır`; `-ıcam`, `-acam`). Üretilen örneklerin hepsi sayılmadı; kategori başına üretilen sayı bölüm 7.4'te.
+
+"Önce" sütunu ek kategorilerden önceki D2-v4 (bölüm 2), "sonra" sütunu ek kategorilerle D2-v4. Bölüm 7.1'deki tür tablosu da "önce" verisiyle ölçüldü.
+
+**Bilinçli dışarıda:**
+- `Dünya`/`dünya`: TDK'ye göre gezegen anlamında büyük, genel anlamda küçük. Bağlama bağlı ve doğrulama setlerinde çok seyrek; eğitim hedefleri zaten çoğunlukla küçük yazıyor (GECTurk'te 377'ye 27).
+- Düzeltme işareti (`hâlâ`): K31'deki gerekçe aynı; organik altınlar kullanmıyor.
+- `Kül Tigin`/`Kültigin`: iki yazım da kullanılıyor, TDK'nin kesin bir hükmü bulunamadı.
+
+### 7.3 Bağlama bağlı hatalar nasıl üretiliyor?
+
+`oda`, `bende`, `bizde` ve `tabi` gerçek kelimeler. Hatalı biçim tek başına bakıldığında doğru olabilir. Bu yüzden iki önlem var.
+
+**Hata yalnızca bağlam kesinse üretilir (Zemberek çözümlemesiyle, `trgec.quality.zemberek_verb_info`):**
+- **ben, sen, biz, siz:** zamirden sonraki ilk yüklemin kişi eki zamirle uymalı. Örnek: `ben de geliyorum` bozulur, `ben de geldi` bozulmaz.
+- **o, onlar:** yüklemin kökü canlı bir özne istemeli (gel-, sev-, söyle-…). `o da geldi → oda geldi` üretilir. `o da güzeldi` üretilmez, çünkü "oda güzeldi" başka anlamda doğru bir cümle.
+- **Kök `kal-` ise hiç üretilmez:** "bizde kalıyoruz" iki okumada da doğru.
+- **bu, şu:** bitişik biçim (`buda`, `şuda`) kelime değil, koşulsuz üretilir.
+
+**Eş biçim dokunulmazları:** Bitişik biçimin doğru kullanıldığı cümleler değişmeden eğitime girer (`kitap bende kalsın`, `bu oda çok güzeldi`, `sınava tabi tutuldu`). Model "oda"yı her yerde ayırmayı değil, bağlama bakmayı öğrenmeli. Seçim kuralları ve okumada bulunan sorunlar bölüm 7.5'te.
+
+**Zemberek bu yanlışların çoğunu kelime sayıyor:** `şuan`, `nekadar`, `hergün`, `burda`, `diyip`, `heralde`, `slm`, `tabi`. Yeni üreticiler bu yüzden sözlük denetimine değil, elle derlenen listelere dayanır. `deyip`/`deyince` biçimi Yazım Kılavuzu'nun ünlü daralması istisnasına göre seçildi.
+
+### 7.4 Üretilen setler
+
+`prepare_data.py --step sample_v4` aynı tohumla yeniden çalıştırıldı. `gecturk_dada_v4` değişmedi (4.399). Değişen dosyalar `edge_train_v4_ek`, `edge_dev_v4` ve `v4_haric`.
+
+**Kotalar taşıyıcı sayısına göre ayarlandı.** Bağlama bağlı üç kategoride kesin bağlamlı taşıyıcı az:
+- `zamir_dada`: 353;
+- `kesme_cok_ek`: 311;
+- `tabii`: 330.
+
+İlk denemede kotalar 600'dü. Doldurulamayan kota, v3'teki düzenek gereği klavye kategorisine aktı (1.758) ve bu kategorilere dokunulmaz örnek kalmadı. Kotalar düşürüldü; klavye yeniden 1.000.
+
+**Organik taşıyıcı havuzu** 15.000'den 45.000'e çıkarıldı; GPT GEC'in kullanılmayan bütün hedefleri (32.719) taşıyıcı oldu.
+
+| Kategori | Hatalı | Dokunulmaz | `edge_dev_v4` hatalı / dokunulmaz |
+| --- | --- | --- | --- |
+| `yardimci_fiil` | 800 | 400 | 60 / 30 |
+| `klavye` | 1.000 | – | 60 / – |
+| `zamir_dada` | 300 | 40 + 28 eş biçim | 60 / 30 + 6 eş biçim |
+| `kesme_cok_ek` | 280 | 30 | 60 / 30 |
+| `sosyal_kisaltma` | 500 | – | 60 / – |
+| `konusma_gelecek` | 500 | – | 60 / – |
+| `konusma_kalip` | 400 | – | 60 / – |
+| `bitisik_kalip` | 500 | 100 | 60 / 30 |
+| `tabii` | 260 | 50 + 14 eş biçim | 60 / 23 + 5 eş biçim |
+| de/da dokunulmaz (bölüm 2.4) | – | 600 | – / 30 |
+| **Toplam** | **4.540** | **1.262** | **724 cümle** |
+
+`edge_train_v4_ek` 5.802 örnek: 2.747 organik, 3.063 haber. Sızıntı taraması (`--step leakage_v4`) üç dosyada da çakışma bulmadı.
+
+**D2-v4: 73.863 örnek** (63.901 + 4.399 + 5.802 − 239).
+- Yaklaşık 4.616 adım; T4'te yaklaşık 3,9 saat.
+- D1 (35.143) ve D2 (63.901) değişmedi; `load_training_records` ile yeniden sayıldı.
+
+### 7.5 Okuma: ne düzeltildi?
+
+Üretilen örnekler kategori başına okundu. Okumada bulunan üç sorun düzeltildi.
+
+**1. Eş biçim dokunulmazlarının bir kısmı yanlıştı.** İlk sürümde örnek olarak seçilen cümleler: `bende yapmak istiyorum`, `bende ... taklit edip duruyorum`, `onlarda doymuyor`, `hata tabi.`, `Yine de tabi`. Bunlar değişmeden eğitime girseydi model yanlışı korumayı öğrenecekti. Üç nedeni vardı:
+- **Çekimsiz fiiller yüklem sayılıyordu.** Zemberek yardımcısı `yapmak` ve `edip` gibi biçimleri yüklem kabul ediyordu. Artık yalnızca çekimli biçimler sayılıyor.
+- **Uyan yüklem gözden kaçıyordu.** Seçim, zamirden sonraki ilk fiile bakıyordu. Bu yüzden cümlenin başka bir yerindeki uyan yüklem atlanıyordu (`bende ... başlamıştım`). Ayrıca büyük harfli bir soyadı (`KOCA`) fiil sanılıyordu.
+- **`tabi` kuralı gevşekti.** Önündeki sözcüğün yönelme ekine bakıyordu, ama `hata` ve `de` de a/e ile bitiyor.
+
+Şimdiki kurallar şunlar:
+- `bende`, `bizde` gibi biçimler yalnızca `var/yok` ya da `kal-` ile seçilir, cümlede zamirle uyan bir yüklem de olmamalıdır.
+- `oda` yalnızca ad bağlamı kesinse seçilir (`bu oda`, `oda arkadaşı`).
+- `tabi` yalnızca `tabi ol-/tut-/değil` kalıbıyla seçilir.
+
+Seçilen 61 cümlenin hepsi tek tek okundu ve hepsi doğru kullanım. Bedeli, sayının az olması (42 + 19).
+
+**2. Kotalar taşıyıcıya göre ayarlandı** (bölüm 7.4).
+
+**3. Hedef temizliği büyüdü.** Yeni denetimler (`tabi ki`, cümle başında `Tabi`, kişi eki uyan `bende/sende/bizde/sizde`) 122 hedef daha buldu. Toplam 239 oldu.
+- 96'sı `bende geliyorum` türü; 94'ü organik dosyalardan (GPT GEC hedefleri ve organik taşıyıcılar).
+- Okunan örneklerin hepsi gerçek yanlış: `Bende o sırada dükkanlara bakıyorum`, `sizde biliyorsunuz ki`.
+- D2 bu yanlışları "doğru" diye gördü. Kullanıcının denemesinde `Oda beni seviyor` cümlesine dokunmamasının bir nedeni bu olabilir. D2-v4'te bu hedefler yok.

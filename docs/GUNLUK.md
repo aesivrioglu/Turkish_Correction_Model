@@ -13,6 +13,77 @@ Kayıt biçimi:
 - Sıradaki adım:
 ```
 
+## 2026-12-06 (akşam), görev 04 (ek uç durum kategorileri, K32 ek notu, rapor 08 bölüm 7)
+
+- Yapılan:
+  - Kullanıcının isteği: Türkçede sık yapılan hatalar araştırılsın, veride olmayanlar D2-v4 koşmadan eklensin; özellikle bağlama bağlı olanlar.
+  - Hata dağılımı analizi (`scripts/error_profile.py`):
+    - gerçek web metninin (OSCAR GEC eğitim havuzu, 14.000 cümle; eğitimde yok) hata türleri ile eğitimdeki karşılıkları kıyaslandı;
+    - aday kalıplar sayıldı.
+  - Yedi kategori eklendi: `zamir_dada`, `kesme_cok_ek`, `sosyal_kisaltma`, `konusma_gelecek`, `konusma_kalip`, `bitisik_kalip`, `tabii`. Bağlama bağlı olanlarda hata yalnızca Zemberek'in kişi eki ve fiil kökü bilgisiyle bağlam kesinse üretiliyor (`trgec.quality.zemberek_verb_info`). Ek olarak eş biçim dokunulmazları kondu (`bende de var`, `bu oda`, `tabi tutuldu`).
+  - Temizlik genişledi: `şuan`, `nekadar`, `tabi ki`, kişi eki uyan `bende geliyorum`.
+  - Organik taşıyıcı havuzu 45.000'e çıktı; kotalar taşıyıcı sayısına göre ayarlandı.
+  - Üretilen örnekler okundu. İlk sürümde eş biçim dokunulmazlarının bir kısmının yanlış olduğu görüldü (`bende yapmak istiyorum`, `hata tabi.`). Seçim sıkılaştırıldı; kalan 61 cümle tek tek okundu, hepsi doğru.
+  - `pytest -q`: 212 geçti.
+- Ölçülen:
+  - Gerçek metinde hataların %81'i Türkçe karakter; eğitimde de en büyük tür (48.892 düzenleme).
+  - Eğitimdeki düzeltme sayıları, önce → sonra:
+    - sosyal medya kısaltması: 8 → 511;
+    - `tabii`: 82 → 339;
+    - bitişik kalıp: 44 → 539;
+    - zamir + de/da: 306 → 606.
+  - Temizlik 117 → 239. 96'sı `bende geliyorum` türü; 94'ü D2'nin organik dosyalarından.
+  - Sonuç dosyaları:
+    - `edge_train_v4_ek` 5.802;
+    - `edge_dev_v4` 724;
+    - `gecturk_dada_v4` 4.399 (değişmedi);
+    - D2-v4 73.863 örnek.
+  - D1 35.143 ve D2 63.901 değişmedi. Sızıntı taraması temiz.
+- Karar ya da değişiklik: K32 ek notu (seçim kuralı aynı).
+- Sorun ya da açık soru:
+  - Bağlama bağlı üç kategoride kesin bağlamlı taşıyıcı az (311–353). Eş biçim dokunulmazları da az (42 + 19).
+  - Sosyal medya kısaltmaları film yorumları altınında karşılık bulmayabilir (sınırlılık).
+- Sıradaki adım: Kullanıcı onayıyla commit, push, Kaggle yüklemeleri (veri seti yeni sürümü, `trgec-adaptorler`) ve koşu (yaklaşık 5,3 saat).
+
+## 2026-12-06 (devam), görev 04 (push ve D2'nin yerel denemesi)
+
+- Yapılan:
+  - Kullanıcı onayıyla iki commit (`14ddc15` rapor 07 ve 512 sınırı, `70b878e` D2-v4) ve push yapıldı.
+  - D2 (`d2_v3`) adaptörü yerelde CPU'da `scripts/correct.py` ile denendi. Mecellem'in ağırlıkları pilotta önbellekten silindiği için kullanıcı onayıyla yeniden indirildi (4,06 GB, revizyon `107c316`, Kaggle'dakiyle aynı).
+  - `correct.py`'nin varsayılan talimatı `correct` (yalnızca düzelt) yapıldı (K29). Etiketli eski pilot adaptörleri için `--mode label` verilir. `docs/04_ORTAM_VE_IS_AKISI.md` güncellendi.
+- Ölçülen (elle seçilmiş 8 cümle; skor değil, gözlem):
+  - Hız: CPU'da fp32, cümle başına yaklaşık 7 sn; model 5 sn'de yükleniyor.
+  - Doğru düzeltilenler: `Bende → Ben de`, `kalıcam → kalacağım`, `kayıp ettim → kaybettim`, `Yarın ki → Yarınki`, `herkez → herkes`, `beyendim → beğendim`, `sizede → size de`.
+  - Doğru cümlelere dokunmadı (`Çanakkale'de ... deniz de`).
+  - Kaçırdı: `farkettim` (doğrusu `fark ettim`); D2-v4'ün yardımcı fiil kategorisi tam olarak bunu hedefliyor.
+  - `buluştukda → buluştuk da`: dilbilgisi açısından geçerli bir cümle, ama asıl kastedilen büyük olasılıkla `buluştuğumuzda`.
+- Kullanıcının elle denemesi (6 cümle) ve kapsam ölçümü:
+  - Kaçırılanlar:
+    - `oda bizimle geldi` ve `Oda beni seviyor` (doğrusu `o da`);
+    - `Moğolistandadır` (doğrusu `Moğolistan'dadır`);
+    - `Dünya'nın` (genel anlamda `dünyanın`).
+
+    `Kül Tigin` hata sayılmadı: akademik yazımın çoğu böyle, TDK hükmü bulunamadı.
+  - Doğru olanlar:
+    - `eren → Eren`;
+    - `Üniversitesi'ne → Üniversitesine` (kurum adına gelen ek kesmeyle ayrılmaz).
+  - Zamir + de/da (`oda → o da`):
+    - D2'nin eğitim verisinde yalnızca yaklaşık 27 `oda → o da` düzeltmesi var. Hedefte doğru `oda` yaklaşık 66 kez geçiyor. D2-v4'ün de/da ek seti 29 `o da` örneği daha ekliyor.
+    - Doğrulamada zamir + de/da ayırma: D1 11/11, D2 7/11.
+  - Eksik kesme:
+    - Eğitimde 1.165 kesme ekleme örneği var, ama bulunma + ek-fiil türünden (`'dadır`) yalnızca 1 tane.
+    - Hedeflerde kesmesi eksik kalan özel ad çok az (D2'de yaklaşık 44 kayıt); sorun kirlilik değil, kapsam.
+    - `edge_dev`'de kesme ekleme: D1 19/24, D2 16/24.
+  - Taşıyıcı bulunurluğu (yeni kategori kurulursa):
+    - GECTurk havuzunda çok ekli kesmeli özel ad 885 cümlede, doğru yazılmış `o/bu/şu da` 475 cümlede.
+    - GPT GEC'te sırasıyla 113 ve 72.
+- Sorun ya da açık soru: Yerelde temel model fp32, Kaggle'da 4-bit yükleniyor; yerel çıktı, skorlanan tahminlerden yer yer farklı olabilir.
+- Sıradaki adım: Kullanıcı kararı. İki seçenek var:
+  - İki küçük hedefli ekleme (zamir + de/da gerçek kelime hataları, çok ekli eksik kesme) K32'ye ek notla D2-v4'e katılır;
+  - ya da D2-v4 olduğu gibi koşar.
+
+  Sonra Kaggle yüklemeleri ve koşu.
+
 ## 2026-12-06, görev 04 (hedefli veri turu D2-v4, rapor 08)
 
 - Yapılan:

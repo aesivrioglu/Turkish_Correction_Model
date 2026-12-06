@@ -380,3 +380,36 @@ Tarih: 2026-12-06. Kullanıcı kararı ("Evet, v4'ü ekle"). Test setleri bu tar
 - **Bedel:**
   - Yaklaşık 3,7 GPU saati.
   - D2-v4 D2'den birden çok şeyle ayrıldığı için hangi eklemenin ne kadar etki ettiği ayrıştırılamaz. Sonuç "hedefli veri turunun toplam etkisi" olarak raporlanır.
+
+**2026-12-06 ek notu (kullanıcı kararı, D2-v4 koşmadan ve test setleri açılmadan önce):** Kapsama yedi uç durum kategorisi eklendi. Ayrıntı: `raporlar/08_v4_veri_turu.md`, bölüm 7.
+- **Neden:**
+  - Kullanıcı D2'yi elle denedi. Bağlama bağlı hatalar (`oda bizimle geldi` → `o da`) ve çok ekli kesme (`Moğolistandadır`) kaçtı.
+  - Kullanıcının isteği: Türkçede sık yapılan hatalar araştırılsın, veride olmayanlar eklensin.
+  - Ölçüm iki yoldan yapıldı:
+    - gerçek web metnindeki hata dağılımı (OSCAR GEC eğitim havuzu; eğitimde yok, test setiyle çakışması taranmış);
+    - aday kalıpların eğitimdeki düzeltme sayısı.
+- **Eklenenler** (hatalı + dokunulmaz). Kotalar taşıyıcı sayısına göre; bağlama bağlı üç kategoride uygun taşıyıcı 311–353 ile sınırlı:
+  1. `zamir_dada` (300 + 40): `ben de geliyorum → bende`, `o da geldi → oda`. Bağlama bağlı. Hata yalnızca bağlamın bağlaç okumasını kesinleştirdiği yerde üretilir: yüklemin kişi eki zamirle uyuyor ya da yüklem canlı bir özne istiyor (Zemberek).
+  2. `kesme_cok_ek` (280 + 30): `Moğolistan'dadır → Moğolistandadır`, `Türkiye'deki → Türkiyedeki`. D2'nin 1.165 kesme örneğinden yalnızca biri bu türdendi.
+  3. `sosyal_kisaltma` (500): `slm`, `tşk`, `nbr`, `tmm`. OSCAR havuzunda 140 cümlede var, eğitimde yalnızca 8 düzeltme örneği.
+  4. `konusma_gelecek` (500): `yapıcam`, `olucak`, `gelicez`.
+  5. `konusma_kalip` (400): `deil`, `diyip`, `heralde`, `noldu`.
+  6. `bitisik_kalip` (500 + 100): `hoşgeldin`, `şuan`, `nekadar`, `hergün`.
+  7. `tabii` (260 + 50): `tabii → tabi`. Bağlama bağlı, çünkü "tabi" de bir kelime.
+
+  Bunlara ek olarak:
+  - **Eş biçim dokunulmazları:** bağlamda kesin doğru olan `bende`, `oda`, `bizde` (28) ve `tabi` (bağlı, 14) değişmeden kalır. Model bitişik biçimi her yerde ayırmayı öğrenmesin diye. Sayı az, çünkü yalnızca açık bağlamlar seçiliyor (`bende de var`, `bu oda`, `tabi tutuldu`). Gevşek seçim, hedefte kalmış yanlışları da dokunulmaz diye eğitime sokuyordu.
+  - **Doğrulama:** `edge_dev_v4` her yeni kategori için 60 hatalı ve en çok 30 dokunulmaz cümle alır (toplam 724).
+  - **Organik taşıyıcı havuzu:** 15.000'den 45.000'e çıktı. Kullanılmayan GPT GEC hedeflerinin hepsi (32.719) taşıyıcı oldu.
+  - **Temizlik:** bağlam gerektirmeyen yeni yanlışlar eklendi. Hariç tutulan örnek 117'den 239'a çıktı.
+    - Eklenen yanlışlar: `şuan`, `nekadar`, `tabi ki`, cümle başında `Tabi`, kişi eki uyan yüklemle `bende/sende/bizde/sizde`.
+    - En büyük grup `bende geliyorum` türü (96 hedef). Bunların 94'ü organik dosyalardan (GPT GEC ve organik taşıyıcılar), yani yalnızca D2'nin gördüğü veriden geliyor. D2'nin `Oda beni seviyor` cümlesine dokunmamasının bir nedeni bu olabilir.
+- **Sonuç:** D2-v4 73.863 örnek (63.901 + 4.399 de/da + 5.802 uç durum − 239 temizlik). D1 ve D2 değişmedi.
+- **Bilinçli dışarıda:**
+  - Ünsüz benzeşmesi (`sokakdan`): eğitimde zaten 613 düzeltme var.
+  - `Dünya`/`dünya` ve düzeltme işareti (`hâlâ`): bağlama ya da kaynağa göre değişiyor, altınlar tutarsız (K31).
+  - `Kül Tigin`/`Kültigin`: iki yazım da kullanılıyor.
+- **Seçim kuralı değişmedi.** K32'deki koşullar aynı. Yeni kategoriler yalnızca `edge_dev_v4`'te ölçülür ve seçimde kullanılmaz.
+- **Bedel:**
+  - D2-v4 70.983'ten 73.863 örneğe çıkar; eğitim yaklaşık 10 dakika uzar (toplam yaklaşık 3,9 saat).
+  - Sosyal medya kısaltmaları yazım düzeltmesinden çok normalleştirmeye yakın. OSCAR altınları onları açıyor. Ama GECTurk kurallarıyla işaretlenmiş film yorumları altınında karşılığı yoksa orada yanlış pozitif sayılabilir. Bu, sınırlılık olarak raporlanır.

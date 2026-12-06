@@ -84,11 +84,28 @@ sampling:
       rule_1: 2000                  # bağlaç de/da bitişik: kavanozuda -> kavanozu da
       rule_6: 2000                  # bulunma eki ayrı: bağlam da -> bağlamda
       rule_22: 400                  # birçok, hiçbir, herhangi
-    edge_organic_carriers: 15000    # v3'te kullanılmayan GPT GEC hedeflerinden
+    edge_organic_carriers: 45000    # v3'te kullanılmayan GPT GEC hedeflerinden; K32 ek notu: 15.000 -> 45.000 (bağlama bağlı kategorilerin taşıyıcısı az)
     edge_quotas:
       yardimci_fiil: 800            # yeni: fark etti -> farketti, kaybetti -> kayıp etti (GECTurk rule_17/18 tükendi)
       klavye: 1000                  # ek: v3'teki 700'e ek (edge_dev'de en zayıf kategori, F0.5 73,9)
-    edge_contrast_n: 400            # yardımcı fiil dokunulmaz: doğru ayrı ve doğru bitişik biçimler
+      # K32 ek notu (2026-12-06, kullanıcı kararı; rapor 08 bölüm 7): elle deneme ve gerçek metindeki hata dağılımı
+      zamir_dada: 300               # bağlama bağlı: ben de geliyorum -> bende, o da geldi -> oda (taşıyıcı 353)
+      kesme_cok_ek: 280             # Moğolistan'dadır -> Moğolistandadır, Türkiye'deki -> Türkiyedeki (taşıyıcı 311)
+      sosyal_kisaltma: 500          # selam -> slm, teşekkürler -> tşk, ne haber -> nbr (eğitimde 8 örnek)
+      konusma_gelecek: 500          # yapacağım -> yapıcam / yapacam, olacak -> olucak / olcak
+      konusma_kalip: 400            # değil -> deil, deyip -> diyip, herhalde -> heralde, ne oldu -> noldu
+      bitisik_kalip: 500            # hoş geldin -> hoşgeldin, şu an -> şuan, ne kadar -> nekadar, her gün -> hergün
+      tabii: 260                    # bağlama bağlı: tabii -> tabi ("tabi" bağlı anlamında da bir kelime; taşıyıcı 330)
+    edge_contrast_quotas:           # dokunulmaz (değişmeden kalan) örnekler, kategori başına
+      yardimci_fiil: 400            # doğru ayrı ve doğru bitişik biçimler
+      zamir_dada: 40                # doğru yazılmış ben de, o da
+      kesme_cok_ek: 30
+      bitisik_kalip: 100
+      tabii: 50
+    homograph_contrast_n:           # eş biçim dokunulmaz: bağlamda doğru olan bitişik biçim değişmeden kalmalı
+      zamir_dada_es: 300            # kitap bende kalsın, oda çok güzeldi, bizde böyle olmaz
+      tabi_es: 150                  # vergiye tabi, kurallara tabi olmak
+    homograph_dev_contrast_n: 30
     dada_contrast_n: 600            # de/da dokunulmaz: aynı cümlede bağlaç de/da ve bulunma eki (Çanakkale'de, seferde)
     edge_dev_errors_per_category: 60
     edge_dev_contrast_per_category: 30

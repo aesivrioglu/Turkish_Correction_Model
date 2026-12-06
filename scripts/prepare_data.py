@@ -57,7 +57,9 @@ from trgec.edgecases import (
     corrupt,
     features,
     missing_apostrophe,
+    pronoun_locative_contrast,
     split_token,
+    tabi_contrast,
     target_errors,
     tdk_normalize,
 )
@@ -69,6 +71,7 @@ from trgec.quality import (
     zemberek_aux_lemma,
     zemberek_locative_checker,
     zemberek_predicate_checker,
+    zemberek_verb_info,
     zemberek_word_checker,
 )
 from trgec.sampling import Reservoir, capped_sample, mix_with_clean, rule_counts, stratified_sample
@@ -745,10 +748,15 @@ def _build_edge_sets(
 
     v4'te (rapor 08) aynı işlev yalnızca yeni kategorilerle ve başka kimlik önekleriyle çağrılır;
     v3'ün kategori listesi sabittir (V3_CATEGORIES), yeni bulucu v3 üretimini değiştirmez.
+
+    Ayarlarda "edge_contrast_quotas" varsa (v4 ek, K32 ek notu) dokunulmaz örnekler kategori başına bu
+    sayılarla seçilir ve doğrulamada yalnızca bu kategorilere dokunulmaz örnek konur. Yoksa (v3) toplam
+    "edge_contrast_n" kotaların oranında bölünür.
     """
     categories = list(categories)
     train_name, dev_name = names
     narrow = [c for c in categories if c not in BROAD_CATEGORIES]
+    explicit_contrast = v3.get("edge_contrast_quotas")
     # 1. Doğrulama seti: ayrılmış taşıyıcılardan, kategori başına tek hatalı ve dokunulmaz örnekler.
     rng = random.Random(seed + 1)
     rng.shuffle(reserve)
@@ -767,7 +775,7 @@ def _build_edge_sets(
                 used_dev.add(carrier["id"])
                 dev.append(_edge_record(dev_name, len(dev) + 1, carrier, draft, "dev"))
                 made += 1
-        if category in BROAD_CATEGORIES:
+        if category in BROAD_CATEGORIES or (explicit_contrast is not None and category not in explicit_contrast):
             continue
         made = 0
         for carrier in reserve:
@@ -824,9 +832,13 @@ def _build_edge_sets(
         stats.setdefault("uç_durum_kategori", {})[category] = made
 
     contrast: list[dict] = []
-    contrast_quota = v3["edge_contrast_n"]
-    targets = [c for c in categories if c not in BROAD_CATEGORIES]
-    per_category = {c: round(contrast_quota * quotas[c] / sum(quotas[t] for t in targets)) for c in targets}
+    if explicit_contrast is not None:
+        targets = [c for c in categories if c in explicit_contrast]
+        per_category = dict(explicit_contrast)
+    else:
+        contrast_quota = v3["edge_contrast_n"]
+        targets = [c for c in categories if c not in BROAD_CATEGORIES]
+        per_category = {c: round(contrast_quota * quotas[c] / sum(quotas[t] for t in targets)) for c in targets}
     for category in sorted(targets, key=lambda c: available.get(c, 0)):
         made = 0
         for carrier in carriers:
@@ -1011,15 +1023,20 @@ def _has_dada_pair(text: str, is_locative) -> bool:
     return conj and loc
 
 
+def _pattern_contrast(carriers: list[dict], used: set[str], n: int, accept, category: str, name: str, split: str, seed: int) -> list[dict]:
+    """Bir koşulu sağlayan, kullanılmamış taşıyıcılardan n dokunulmaz örnek (cümle değişmeden kalır)."""
+    pool = [c for c in carriers if not (set(c["id"].split("+")) & used) and accept(c["text"])]
+    random.Random(seed).shuffle(pool)
+    return [_contrast_record(name, k + 1, carrier, category, split) for k, carrier in enumerate(pool[:n])]
+
+
 def _dada_contrast(carriers: list[dict], used: set[str], n: int, is_locative, name: str, split: str, seed: int) -> list[dict]:
     """de/da dokunulmaz örnekleri (v4): bağlaç de/da ile bulunma ekinin aynı cümlede doğru yazıldığı taşıyıcılar.
 
     Neden: D2 doğrulamada doğru yazılmış bulunma ekini ayırıyordu (Çanakkale'de -> Çanakkale de,
     seferde -> sefer de; rapor 07, bölüm 5). İki biçim aynı cümlede değişmeden durunca model ayrımı görür.
     """
-    pool = [c for c in carriers if not (set(c["id"].split("+")) & used) and _has_dada_pair(c["text"], is_locative)]
-    random.Random(seed).shuffle(pool)
-    return [_contrast_record(name, k + 1, carrier, "de_da", split) for k, carrier in enumerate(pool[:n])]
+    return _pattern_contrast(carriers, used, n, lambda text: _has_dada_pair(text, is_locative), "de_da", name, split, seed)
 
 
 def sample_v4(config: dict) -> None:
@@ -1033,10 +1050,15 @@ def sample_v4(config: dict) -> None:
     3. Uç durum ek seti: yeni yardımcı fiil kategorisi, ek klavye hataları ve de/da dokunulmaz
        örnekleri -> edge_train_v4_ek; yeni kategoriler için ayrı doğrulama seti -> edge_dev_v4.
        Taşıyıcılar v3'te kullanılmayan GECTurk ve GPT GEC hedefleri; ayrım v3'teki kimlik özetiyle aynı.
+    4. K32 ek notu (rapor 08, bölüm 7): yedi ek uç durum kategorisi (zamir + de/da, çok ekli kesme,
+       sosyal medya kısaltması, gelecek zamanın ve kalıpların konuşma dili yazımı, bitiştirilen kalıplar,
+       tabii) ve eş biçim dokunulmazları (bende, oda, tabi doğru kullanımda). Temizliğe bağlam
+       gerektirmeyen yeni yanlışlar eklendi (şuan, nekadar, tabi ki, bende geliyorum).
     """
     v3, v4, seed = config["sampling"]["v3"], config["sampling"]["v4"], config["seed"]
     processed = Path(config["paths"]["processed"])
     is_word, aux_lemma, is_locative = zemberek_word_checker(), zemberek_aux_lemma(), zemberek_locative_checker()
+    verb_info = zemberek_verb_info()
     stats: dict = {"seed": seed, "settings": v4}
     against = TEST_SETS + ("gecturk_dev", "gecturk_test", "gpt_dev", "gpt_dev_clean", "oscar_dev", "oscar_dev_clean")
 
@@ -1046,7 +1068,7 @@ def sample_v4(config: dict) -> None:
         _summary(name, subset, out)
 
     def has_error(text: str) -> bool:
-        return bool(target_errors(text, aux_lemma, is_word))
+        return bool(target_errors(text, aux_lemma, is_word, verb_info))
 
     # 1. Temizlik listesi
     v3_files = {name: read_jsonl(processed / f"{name}.jsonl") for name in (*v4["clean_sources"], "edge_dev")}
@@ -1054,7 +1076,7 @@ def sample_v4(config: dict) -> None:
         {"id": r["id"], "file": name, "errors": found}
         for name in v4["clean_sources"]
         for r in v3_files[name]
-        if (found := target_errors(r["target"], aux_lemma, is_word))
+        if (found := target_errors(r["target"], aux_lemma, is_word, verb_info))
     ]
     write_jsonl(excluded, processed / "v4_haric.jsonl")
     stats["temizlik"] = {"toplam": len(excluded), **Counter(e["file"] for e in excluded)}
@@ -1129,16 +1151,26 @@ def sample_v4(config: dict) -> None:
     reserve = _pair_carriers(reserve, v3["edge_pair_ratio"], seed + 14, v3["edge_pair_max_words"], info, "yedek")
     info["üretim"], info["yedek"] = len(generation), len(reserve)
 
-    ctx = Context(is_word=is_word, proper_stems=proper_stems, is_predicate=zemberek_predicate_checker(), aux_lemma=aux_lemma)
-    settings = {**v3, **{k: v4[k] for k in ("edge_quotas", "edge_contrast_n", "edge_dev_errors_per_category", "edge_dev_contrast_per_category")}}
+    ctx = Context(is_word=is_word, proper_stems=proper_stems, is_predicate=zemberek_predicate_checker(), aux_lemma=aux_lemma, verb_info=verb_info)
+    settings = {**v3, **{k: v4[k] for k in ("edge_quotas", "edge_contrast_quotas", "edge_dev_errors_per_category", "edge_dev_contrast_per_category")}}
     edge_train, edge_dev_v4 = _build_edge_sets(
         generation, reserve, ctx, settings, seed + 10, info, categories=tuple(v4["edge_quotas"]), names=("edge_v4", "edge_dev_v4")
     )
     # de/da dokunulmaz: önce doğrulama (yedekten), sonra eğitim (doğrulamayla ortak dizisi olmayan üretim taşıyıcılarından)
     edge_dev_v4 += _dada_contrast(reserve, _used_carrier_ids(edge_dev_v4), v4["dada_dev_contrast_n"], is_locative, "edge_dev_v4_dada", "dev", seed + 16)
+    # Eş biçim dokunulmazları (K32 ek notu): bağlamda doğru olan bende, oda, bizde ve "tabi" (bağlı) değişmeden kalmalı.
+    homographs = {
+        "zamir_dada_es": lambda text: pronoun_locative_contrast(text, ctx),
+        "tabi_es": tabi_contrast,
+    }
+    for k, (category, accept) in enumerate(homographs.items()):
+        edge_dev_v4 += _pattern_contrast(reserve, _used_carrier_ids(edge_dev_v4), v4["homograph_dev_contrast_n"], accept, category, f"edge_dev_v4_{category}", "dev", seed + 19 + k)
     dev_runs = run_keys([r[f] for r in v3_files["edge_dev"] + edge_dev_v4 for f in ("source", "target")])
     generation, _ = split_by_shared_run(generation, dev_runs, fields=("text",))
     edge_train += _dada_contrast(generation, _used_carrier_ids(edge_train), v4["dada_contrast_n"], is_locative, "edge_v4_dada", "train", seed + 17)
+    for k, (category, accept) in enumerate(homographs.items()):
+        edge_train += _pattern_contrast(generation, _used_carrier_ids(edge_train), v4["homograph_contrast_n"][category], accept, category, f"edge_v4_{category}", "train", seed + 21 + k)
+    info["eş_biçim_dokunulmaz"] = dict(Counter(r["extra"]["contrast_for"] for r in edge_train if r["extra"].get("contrast_for", "").endswith("_es")))
     random.Random(seed + 18).shuffle(edge_train)
     info["gürültü"] = dict(_add_noise(edge_train, v3["edge_noise_ratio"], seed + 15))
     edge_train, near = split_by_shared_run(edge_train, dev_runs)

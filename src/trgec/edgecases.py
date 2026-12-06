@@ -159,6 +159,9 @@ class Context:
     # v4 (rapor 08): sözcük etmek ya da olmak yardımcı fiilinin çekimiyse "etmek"/"olmak", değilse None.
     # Verilmezse yardımcı fiil kategorisi aday bulmaz.
     aux_lemma: Callable[[str], str | None] = lambda word: None
+    # v4 ek (K32 ek notu): sözcüğün yüklem olarak kişi ekleri ve fiil kökleri (geliyorum -> {A1sg}, {gel}).
+    # Verilmezse zamir + de/da kategorisi yalnızca bu/şu için aday bulur.
+    verb_info: Callable[[str], tuple[frozenset[str], frozenset[str]]] = lambda word: (frozenset(), frozenset())
 
 
 # --- Sözcük listeleri (TDK kılavuzu ve sözlükle doğrulandı; rapor 05) -----------------------------
@@ -1065,23 +1068,356 @@ def find_yardimci_fiil(tokens, locked, ctx, rng) -> list[Candidate]:
     return out
 
 
+# --- v4 ek kategoriler (K32 ek notu, 2026-12-06; rapor 08, bölüm 7) ------------------------------
+# Kullanıcının elle denemesi ve gerçek metindeki hata dağılımı (OSCAR GEC havuzu, eğitimde yok) eğitimde
+# az temsil edilen türleri gösterdi. Zemberek bu yanlışların çoğunu kelime sayıyor (şuan, nekadar, hergün,
+# burda, diyip, heralde, slm, tabi); üreticiler bu yüzden sözlük denetimine değil elle derlenen listelere dayanır.
+
+# Zamir -> (bağlacın biçimi, yüklemde beklenen kişi eki). Kişi eki None ise başka bir koşula bakılır.
+PRONOUN_CONJ = {
+    "ben": ("de", "A1sg"), "sen": ("de", "A2sg"), "biz": ("de", "A1pl"), "siz": ("de", "A2pl"),
+    "o": ("da", None), "onlar": ("da", None), "bu": ("da", None), "şu": ("da", None),
+}
+# "o da" ve "onlar da" bitişince gerçek bir kelime çıkar (oda, onlarda): "o da güzeldi -> oda güzeldi" başka
+# anlamda doğru bir cümledir. Hata yalnızca yüklemin kökü canlı bir özne istiyorsa üretilir (o da geldi).
+ANIMATE_VERBS = frozenset(
+    "gel git söyle de iste bil sev düşün konuş gül ağla anla al ver oku yaz çalış bekle gör duy sor katıl yaşa "
+    "öğren bak dön koş yürü kalk uyu ye iç unut hatırla inan beğen kız üzül sevin kork bağır oyna izle dinle ara "
+    "bul kazan bitir çağır getir götür gönder tanı öğret yap".split()
+)
+# Bağlaçla karışan bulunma eki biçimleri (zamir + de/da bitişik): dokunulmaz örneklerde doğru kullanımları aranır.
+PRONOUN_LOCATIVES = {"bende": "ben", "sende": "sen", "bizde": "biz", "sizde": "siz", "oda": "o", "onlarda": "onlar"}
+_CLAUSE_END = ".,;:!?…"
+
+
+def _clause_verb_info(tokens: list[str], start: int, ctx: Context, limit: int = 8) -> tuple[set[str], set[str]]:
+    """Zamirden sonraki ilk fiilin kişi ekleri ve kökleri (cümlecik içinde, en çok limit sözcük).
+
+    Fiil yoksa ad soylu yüklemlerin kişi ekleri döner (ben de öğrenciyim -> A1sg). Yalnızca ilk fiile
+    bakılır: "ben de geliyorum ama geç kalacağım" cümlesinde yüklem "geliyorum"dur.
+    """
+    persons: set[str] = set()
+    for token in tokens[start : start + limit]:
+        _, core, trail = split_token(token)
+        if core:
+            p, l = ctx.verb_info(core)
+            persons |= p
+            if l:  # ilk fiil; ondan önceki ad soylu yüklemlerin kişi ekleri de korunur (bende yokum ... KOCA)
+                return persons, set(l)
+        if any(ch in _CLAUSE_END for ch in trail):
+            break
+    return persons, set()
+
+
+def _conjunction_reading(pronoun: str, tokens: list[str], start: int, ctx: Context) -> bool:
+    """Zamirden sonraki cümlecik bağlaç okumasını kesinleştiriyor mu (ben de geliyorum, o da geldi)?"""
+    person = PRONOUN_CONJ[pronoun][1]
+    persons, lemmas = _clause_verb_info(tokens, start, ctx)
+    if "kal" in lemmas:  # bizde kalıyoruz (bizim evde) da doğru bir cümle: iki okuma da mümkün
+        return False
+    return person in persons if person else bool(lemmas & ANIMATE_VERBS)
+
+
+def find_zamir_dada(tokens, locked, ctx, rng) -> list[Candidate]:
+    """Zamirden sonraki bağlaç de/da'yı bitiştirmek: ben de -> bende, o da -> oda (TDK, Bağlaç Olan de).
+
+    Bitişik biçim çoğu zaman gerçek bir kelimedir (bende, oda, bizde); hata ancak bağlamdan anlaşılır.
+    Bu yüzden yalnızca bağlamın bağlaç okumasını kesinleştirdiği yerde üretilir:
+    - ben, sen, biz, siz: aynı cümlecikte kişi eki zamirle uyan bir yüklem var (ben de geliyorum);
+    - o, onlar: yüklemin kökü canlı bir özne istiyor (o da geldi);
+    - bu, şu: bitişik biçim (buda, şuda) kelime değil.
+    """
+    out = []
+    for i in range(len(tokens) - 1):
+        if locked[i] or locked[i + 1]:
+            continue
+        a_lead, a_core, a_trail = split_token(tokens[i])
+        b_lead, b_core, b_trail = split_token(tokens[i + 1])
+        pronoun = tr_lower(a_core)
+        if a_trail or b_lead or pronoun not in PRONOUN_CONJ or b_core != PRONOUN_CONJ[pronoun][0]:
+            continue
+        if not _plain_or_initial(a_core, i):
+            continue
+        if pronoun in ("bu", "şu") or (not b_trail and _conjunction_reading(pronoun, tokens, i + 2, ctx)):
+            out.append((i, i + 2, [[a_lead + a_core + b_core + b_trail]]))
+    return out
+
+
+# "oda" adının kesin olduğu bağlamlar: önünde belirleyici ya da sıfat, arkasında tamlama (bu oda, oda arkadaşım).
+_ODA_LEFT = frozenset(
+    "bir bu şu her büyük küçük boş geniş dar ayrı tek iki üç dört yeni eski sıcak soğuk karanlık aydınlık kendi "
+    "ilk son orta sessiz misafir çalışma yatak oturma bekleme toplantı ameliyat kontrol oyun güzel temiz".split()
+)
+_ODA_RIGHT = ("arkadaş", "kapı", "sayı", "fiyat", "servis")
+
+
+def _clause_cores(tokens: list[str], start: int, limit: int = 8) -> list[str]:
+    """start'tan cümlecik sonuna kadar (en çok limit sözcük) küçük harfli çekirdekler."""
+    out = []
+    for token in tokens[start : start + limit]:
+        _, core, trail = split_token(token)
+        if core:
+            out.append(tr_lower(core))
+        if any(ch in _CLAUSE_END for ch in trail):
+            break
+    return out
+
+
+def pronoun_locative_contrast(text: str, ctx: Context) -> bool:
+    """Cümlede bende, oda, bizde gibi biçimler kesin olarak doğru anlamında mı kullanılmış?
+
+    Dokunulmaz örnek seçimi için. Bu cümleler eğitimde değişmeden kalır; içlerinde bir yanlış (hedefte
+    kalmış "bende yapmak istiyorum") olursa model yanlışı korumayı öğrenir. Bu yüzden yalnızca açık
+    bağlamlar kabul edilir:
+    - bende, sende, bizde, sizde, onlarda: cümlecikte "var/yok" ya da "kal-" (bende de var, kitap bende kalsın);
+    - oda: önünde belirleyici ya da sıfat (bu oda, küçük oda) ya da arkasında tamlama (oda arkadaşım).
+    Biçimlerden biri bile belirsizse cümle seçilmez. Ayrıca cümlenin herhangi bir yerinde zamirle kişi eki
+    uyan bir yüklem varsa (bende ... kalmam, bende ... başlamıştım) cümle seçilmez: bağlaç okuması olasıdır.
+    """
+    tokens = text.split()
+    sentence_persons: set[str] = set()
+    for token in tokens:
+        core = split_token(token)[1]
+        if core.isalpha():
+            sentence_persons |= ctx.verb_info(core)[0]
+    found = False
+    for i, token in enumerate(tokens):
+        _, core, trail = split_token(token)
+        pronoun = PRONOUN_LOCATIVES.get(tr_lower(core))
+        if pronoun is None or not _plain_or_initial(core, i):
+            continue
+        if pronoun == "o":  # ad bağlamı kesinse yüklem önemli değil: oda arkadaşım geldi
+            left = tr_lower(split_token(tokens[i - 1])[1]) if i > 0 else ""
+            right = tr_lower(split_token(tokens[i + 1])[1]) if i + 1 < len(tokens) and not trail else ""
+            certain = left in _ODA_LEFT or right.startswith(_ODA_RIGHT)
+        elif PRONOUN_CONJ[pronoun][1] in sentence_persons or (
+            not any(ch in _CLAUSE_END for ch in trail) and _conjunction_reading(pronoun, tokens, i + 1, ctx)
+        ):
+            return False
+        else:
+            cores = [] if any(ch in _CLAUSE_END for ch in trail) else _clause_cores(tokens, i + 1)
+            lemmas = set().union(*(ctx.verb_info(c)[1] for c in cores if c.isalpha())) if cores else set()
+            certain = any(c.startswith(("var", "yok")) for c in cores) or "kal" in lemmas
+        if not certain:
+            return False
+        found = True
+    return found
+
+
+# "tabi" (bağlı) yalnızca yüklemiyle kesin: tabi olmak, tabi tutulmak, tabi değil. "hata tabi.", "yine de tabi"
+# gibi kullanımlar tabii'nin yanlış yazımıdır; önündeki sözcüğün yönelme ekine bakmak yetmiyor.
+_TABI_LEGIT_RE = re.compile(rf"(?<![{_LOWER}])tabi (?:ol(?!arak)|tut|kıl|değil)")
+_TABI_WRONG_RE = re.compile(rf"(?:^|[.!?]\s+)tabi(?![{_LOWER}])|(?<![{_LOWER}])tabi,|(?<![{_LOWER}])tabi ki(?![{_LOWER}])")
+
+
+def find_tabii(tokens, locked, ctx, rng) -> list[Candidate]:
+    """tabii (elbette, doğal olarak) -> tabi. "tabi" de bir kelimedir (bağlı: kurallara tabi);
+    hata bağlamdan anlaşılır. v3'teki yaygin_yanlis yalnızca "tabii ki" ikilisini bozuyordu."""
+    out = []
+    for i, lead, core, trail in _free_cores(tokens, locked):
+        if tr_lower(core) == "tabii" and _plain_or_initial(core, i):
+            out.append((i, i + 1, [[lead + core[:-1] + trail]]))
+    return out
+
+
+def tabi_contrast(text: str) -> bool:
+    """Cümlede "tabi" doğru anlamında (bağlı) mı geçiyor: vergiye tabi, tabi olmak? Yanlış kullanımı yoksa."""
+    lower = tr_lower(text)
+    return bool(_TABI_LEGIT_RE.search(lower)) and not _TABI_WRONG_RE.search(lower)
+
+
+# Özel ada gelen birden çok ek: bulunma/ayrılma/ilgi + ki ya da ek-fiil, iyelik + çekim, -daki + çekim.
+_STACKED_SUFFIX_RE = re.compile(
+    rf"^(?:[dt][ae]ki[{_LOWER}]*"
+    rf"|[dt][ae](?:d[ıiuü]r|t[ıiuü]r|ym[ıiuü]ş|yd[ıiuü]|yken|ys[ae])"
+    rf"|[dt][ae]nd[ıiuü]r"
+    rf"|n?[ıiuü]n(?:ki[{_LOWER}]*|d[ıiuü]r)"
+    rf"|[ıiuü]?m[ıiuü]z[{_LOWER}]*|[ıiuü]?n[ıiuü]z[{_LOWER}]*"
+    rf"|d[ıiuü]r|t[ıiuü]r)$"
+)
+
+
+def find_kesme_cok_ek(tokens, locked, ctx, rng) -> list[Candidate]:
+    """Özel ada gelen birden çok ekte kesmeyi atmak: Moğolistan'dadır -> Moğolistandadır,
+    Türkiye'deki -> Türkiyedeki, Türkiye'mizin -> Türkiyemizin (TDK, Kesme İşareti).
+
+    v3'teki kesme_eksik bu biçimleri de bozabilir, ama taşıyıcılarda çok seyrekler: D2'nin 1.165 kesme
+    örneğinden yalnızca biri bulunma eki + ek-fiil ('dadır). Adaylar kesme_eksik'in süzgecinden geçer
+    (kurum adı ve çok sözcüklü ad dışarıda).
+    """
+    out = []
+    for start, end, options in find_kesme_eksik(tokens, locked, ctx, rng):
+        core = split_token(tokens[start])[1]
+        parts = re.split(f"[{_APOSTROPHES}]", core, maxsplit=1)
+        if len(parts) == 2 and _STACKED_SUFFIX_RE.match(parts[1]):
+            # Asıl hata kesmenin düşmesi; kesme_eksik'in ASCII seçeneği (ikinci bir hata) burada kullanılmaz.
+            out.append((start, end, options[:3]))
+    return out
+
+
+# Sosyal medya kısaltmaları (sesli harf düşürme): doğru -> yanlış biçimler. OSCAR GEC altınlarında açılıyor
+# (slm -> Selam, cvp -> cevap); D2'nin eğitim verisinde yalnızca 8 düzeltme örneği var.
+SOCIAL_ABBREVIATIONS = {
+    "selam": ("slm",), "merhaba": ("mrb", "mrhb"), "teşekkürler": ("tşk", "tşkler", "tşkr"), "cevap": ("cvp",),
+    "mesaj": ("msj",), "telefon": ("tlf",), "lütfen": ("ltfn", "ltf"), "falan": ("fln",), "tamam": ("tmm",),
+    "benim": ("bnm",), "değil": ("dğl",),
+}
+SOCIAL_PHRASES = {("ne", "haber"): "nbr", ("kendine", "iyi", "bak"): "kib", ("bir", "şey"): "bşy", ("teşekkür", "ederim"): "tşk ederim"}
+
+
+def _phrase_candidates(tokens, locked, phrases: dict) -> list[Candidate]:
+    """Çok sözcüklü kalıpların (ne haber, bir şey) yerine geçen biçimler; ara sözcüklerde noktalama olmamalı."""
+    out = []
+    for words, replacement in phrases.items():
+        n = len(words)
+        for i in range(len(tokens) - n + 1):
+            if any(locked[i : i + n]):
+                continue
+            cores = [split_token(t) for t in tokens[i : i + n]]
+            if tuple(tr_lower(c[1]) for c in cores) != words or any(c[2] for c in cores[:-1]) or any(c[0] for c in cores[1:]):
+                continue
+            if not _plain_or_initial(cores[0][1], i):
+                continue
+            new = replacement.split()
+            new[0] = cores[0][0] + match_case(cores[0][1], new[0])
+            new[-1] = new[-1] + cores[-1][2]
+            out.append((i, i + n, [new]))
+    return out
+
+
+def _word_list_candidates(tokens, locked, mapping: dict) -> list[Candidate]:
+    """Tek sözcüklük liste: doğru biçim (yalın, küçük harf ya da cümle başında büyük) -> yanlış biçimler."""
+    out = []
+    for i, lead, core, trail in _free_cores(tokens, locked):
+        wrong = mapping.get(tr_lower(core))
+        if wrong and _plain_or_initial(core, i):
+            out.append((i, i + 1, [[lead + match_case(core, w) + trail] for w in wrong]))
+    return out
+
+
+def find_sosyal_kisaltma(tokens, locked, ctx, rng) -> list[Candidate]:
+    """Sosyal medya kısaltması: selam -> slm, teşekkürler -> tşk, ne haber -> nbr, tamam -> tmm."""
+    return _word_list_candidates(tokens, locked, SOCIAL_ABBREVIATIONS) + _phrase_candidates(tokens, locked, SOCIAL_PHRASES)
+
+
+# Konuşma dilindeki yazımlar (TDK sözlüğündeki biçim doğru). GECTurk rule_14 burda/orda türünü içeriyor;
+# deil, diyip, heralde, felan, meraba, nası, noldu gibi biçimler eğitimde hemen hiç yok.
+COLLOQUIAL_SPELLINGS = {
+    "burada": ("burda",), "şurada": ("şurda",), "orada": ("orda",), "nerede": ("nerde",),
+    "buradan": ("burdan",), "şuradan": ("şurdan",), "oradan": ("ordan",), "nereden": ("nerden",),
+    "buradaki": ("burdaki",), "oradaki": ("ordaki",), "neredeyse": ("nerdeyse",), "yukarıda": ("yukarda",),
+    "herhalde": ("heralde",), "falan": ("felan",), "değil": ("deil", "diil", "deyil"), "değilim": ("deilim",),
+    "deyip": ("diyip",), "deyince": ("diyince",), "merhaba": ("meraba",), "hakikaten": ("hakkaten",),
+    "nasıl": ("nası",),
+}
+COLLOQUIAL_PHRASES = {("ne", "oldu"): "noldu", ("ne", "olur"): "nolur", ("bir", "şey"): "bişey", ("değil", "mi"): "di mi"}
+
+
+def find_konusma_kalip(tokens, locked, ctx, rng) -> list[Candidate]:
+    """Konuşma dili yazımı, sözcük listesiyle: burada -> burda, değil -> deil, deyip -> diyip, ne oldu -> noldu."""
+    return _word_list_candidates(tokens, locked, COLLOQUIAL_SPELLINGS) + _phrase_candidates(tokens, locked, COLLOQUIAL_PHRASES)
+
+
+# Gelecek zamanın konuşma dilindeki yazımı: yapacağım -> yapıcam / yapacam, olacak -> olucak / olcak.
+# v3'teki konusma_dili yalnızca ünlüsü düşen biçimi (yapcam) üretiyordu.
+_FUTURE_RE = re.compile(rf"^([{_LOWER}]*[bcçdfgğhjklmnprsştvz])([ae])(cağım|ceğim|cağız|ceğiz|caksın|ceksin|cak|cek)$")
+_FUTURE_NOUNS = frozenset({"gelecek", "yiyecek", "içecek", "giyecek", "yakacak", "açacak", "kaşıkçak"})
+_FUTURE_ENDINGS = {  # ek -> (dar ünlülü biçimin sonu, ünlüsü kalan biçimin sonu ya da None)
+    "cağım": ("cam", "acam"), "ceğim": ("cem", "ecem"), "cağız": ("caz", "acaz"), "ceğiz": ("cez", "ecez"),
+    "caksın": ("can", None), "ceksin": ("cen", None), "cak": ("cak", "cak"), "cek": ("cek", "cek"),
+}
+
+
+def find_konusma_gelecek(tokens, locked, ctx, rng) -> list[Candidate]:
+    """Gelecek zaman eki konuşmadaki gibi yazılmış: yapacağım -> yapıcam / yapacam, gideceğiz -> gidicez,
+    olacak -> olucak / olcak. Ünlü daralması ya da düşmesi; ğ yazılmaz. Üretilen biçim kelime olmamalı."""
+    out = []
+    for i, lead, core, trail in _free_cores(tokens, locked):
+        lower = tr_lower(core)
+        m = _FUTURE_RE.match(lower)
+        if not m or lower in _FUTURE_NOUNS or not _plain_or_initial(core, i):
+            continue
+        stem, ending = m.group(1), m.group(3)
+        vowel = last_vowel(stem)
+        if vowel is None:
+            continue
+        raised, kept = _FUTURE_ENDINGS[ending]
+        forms = [stem + high_vowel_after(vowel) + raised]
+        if kept:
+            forms.append(stem + kept)
+        forms = [f for f in forms if not ctx.is_word(f)]
+        if forms:
+            out.append((i, i + 1, [[lead + match_case(core, f) + trail] for f in forms]))
+    return out
+
+
+# Ayrı yazılan ve gerçek metinde sık bitiştirilen kalıplar (TDK, Ayrı Yazılan Birleşik Kelimeler; sözlükte ayrı):
+# birinci sözcük -> ikinci sözcüğün kabul edilen biçimleri. v3'teki bitisik_ayri her şey, bir şey türünü içeriyor.
+SEPARATE_PHRASES = (
+    ("hoş", ("geldin", "geldiniz", "geldik")), ("hoş", ("bulduk",)), ("hoşça", ("kal", "kalın")),
+    ("geçmiş", ("olsun",)), ("bir", ("sürü",)), ("üst", ("üste",)), ("art", ("arda",)), ("sıra", ("dışı",)),
+    ("her", ("gün", "günü")), ("şu", ("an", "anda", "anki", "ana", "andan")), ("ne", ("kadar", "kadarlık")),
+    ("ne", ("zaman", "zamandır", "zamana", "zamandan", "zamanki")), ("her", ("yer", "yerde", "yere", "yerden")),
+    ("iyi", ("ki",)),
+)
+
+
+def find_bitisik_kalip(tokens, locked, ctx, rng) -> list[Candidate]:
+    """Ayrı yazılan kalıbı bitiştirmek: hoş geldin -> hoşgeldin, şu an -> şuan, ne kadar -> nekadar, her gün -> hergün."""
+    out = []
+    for i in range(len(tokens) - 1):
+        if locked[i] or locked[i + 1]:
+            continue
+        a_lead, a_core, a_trail = split_token(tokens[i])
+        b_lead, b_core, b_trail = split_token(tokens[i + 1])
+        if a_trail or b_lead or not a_core or not b_core or not b_core.islower() or not _plain_or_initial(a_core, i):
+            continue
+        a, b = tr_lower(a_core), b_core
+        if any(a == first and b in seconds for first, seconds in SEPARATE_PHRASES):
+            out.append((i, i + 2, [[a_lead + a_core + b_core + b_trail]]))
+    return out
+
+
 # v4 hedef temizliği için bilinen yanlış yazımlar (yalnızca süzgeçte kullanılır; v3 üretimini etkilemez).
-# Hepsi TDK'de ayrı yazılır: üst üste, sıra dışı, art arda, bir sürü, hoş geldin, hoş bulduk, hoşça kal, ya da.
+# Hepsi TDK'de ayrı yazılır: üst üste, sıra dışı, art arda, bir sürü, hoş geldin, hoş bulduk, hoşça kal, ya da;
+# K32 ek notuyla: şu an, ne kadar, ne zaman, her gün, her yer, iyi ki, geçmiş olsun.
 V4_JOINED_WRONG = frozenset({
     "üstüste", "sıradışı", "artarda", "birsürü", "hoşgeldin", "hoşgeldiniz", "hoşbulduk", "hoşçakal", "yada",
+    "şuan", "şuanda", "şuanki", "nekadar", "nezaman", "hergün", "heryer", "heryerde", "iyiki", "geçmişolsun",
+    "hoşçakalın",
 })
 _ARTIFACT_RE = re.compile(r"\b(Correct|Corrected|Correction|Output|Answer)\s*:")
 
 
-def target_errors(text: str, aux_lemma: Callable[[str], str | None], is_word: Callable[[str], bool]) -> list[str]:
+def target_errors(
+    text: str,
+    aux_lemma: Callable[[str], str | None],
+    is_word: Callable[[str], bool],
+    verb_info: Callable[[str], tuple[frozenset[str], frozenset[str]]] | None = None,
+) -> list[str]:
     """Bir eğitim hedefinde kalmış, bağlama bakmadan söylenebilen yazım yanlışları (v4 temizliği, rapor 08).
 
     Hedef yanlışsa model yanlışı doğru diye öğrenir. Bulunanlar: dil modeli artıkları ("Correct:"),
     bitiştirilmiş etmek/olmak birleşikleri (farketti), ayrılmış ya da ünsüzü tekleşmiş ses olaylı
     birleşikler (kayıp etti, hisetti) ve bilinen bitişik yanlışlar (üstüste). #etiket, @kullanıcı ve
     adresler atlanır. Ünsüzü tekleşmiş biçim gerçek bir kelimeyse (afet) yanlış sayılmaz.
+
+    K32 ek notuyla: bağlam gerektirmeden yanlış olan "tabi" kullanımları (tabi ki, cümle başında Tabi)
+    ve verb_info verilirse kişi eki uyan yüklemle kullanılmış bende/sende/bizde/sizde (bende geliyorum).
     """
     found = ["artık"] if _ARTIFACT_RE.search(text) else []
+    if _TABI_WRONG_RE.search(tr_lower(text)):
+        found.append("tabi")
+    if verb_info is not None:
+        ctx = Context(is_word=is_word, verb_info=verb_info)
+        tokens = text.split()
+        for i, token in enumerate(tokens):
+            _, core, trail = split_token(token)
+            pronoun = PRONOUN_LOCATIVES.get(tr_lower(core))
+            if pronoun not in ("ben", "sen", "biz", "siz") or not _plain_or_initial(core, i) or any(ch in _CLAUSE_END for ch in trail):
+                continue
+            if _conjunction_reading(pronoun, tokens, i + 1, ctx):
+                found.append(f"{tr_lower(core)} (bağlaç)")
     words = [w for w in text.split() if not w.startswith(("#", "@", "http", "www."))]
     known = set(JOINED_TO_SEPARATE) | set(COMMON_MISSPELLINGS.values()) | V4_JOINED_WRONG
     split_nouns = {noun: auxes for noun, kind, auxes in AUX_JOINED.values() if kind == "ayrı"}
@@ -1129,6 +1465,14 @@ FINDERS: dict[str, Callable] = {
     "cumle_siniri": find_cumle_siniri,
     "bosluk": find_bosluk,
     "yardimci_fiil": find_yardimci_fiil,  # v4
+    # v4 ek (K32 ek notu, rapor 08 bölüm 7)
+    "zamir_dada": find_zamir_dada,
+    "kesme_cok_ek": find_kesme_cok_ek,
+    "sosyal_kisaltma": find_sosyal_kisaltma,
+    "konusma_gelecek": find_konusma_gelecek,
+    "konusma_kalip": find_konusma_kalip,
+    "bitisik_kalip": find_bitisik_kalip,
+    "tabii": find_tabii,
 }
 
 
