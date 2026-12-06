@@ -46,11 +46,12 @@ Eğitim betiğinin 8 örnek ve 2 adımla, 4-bit nicemleme kapalı olarak CPU'da 
 
 ## Modeli yerelde denemek
 
-`scripts/correct.py` eğitilmiş bir adaptörü yerelde CPU'da çalıştırır. Cümleyi komut satırından, bir dosyadan ya da etkileşimli olarak alır; düzeltmeyi ve varsayılan talimatta düzeltme listesini ekrana yazar. Dosyaya bir şey yazmaz, skor hesaplamaz.
+`scripts/correct.py` eğitilmiş bir adaptörü yerelde CPU'da çalıştırır. Cümleyi komut satırından, bir dosyadan ya da etkileşimli olarak alır; düzeltilmiş cümleyi ekrana yazar. Dosyaya bir şey yazmaz, skor hesaplamaz. Varsayılan talimat "yalnızca düzelt"tir (K29); etiketli eski pilot adaptörleri için `--mode label` verilir.
 
 ```
-python scripts/correct.py --adapter outputs/adapters/pilot2__Mecellem-Qwen3-1.7B-TR "Bende geliyorum."
-python scripts/correct.py --adapter outputs/adapters/pilot2__Kumru-2B --mode correct    # etkileşimli
+python scripts/correct.py --adapter outputs/kaggle/ana_egitim/repo/outputs/adapters/d2_v3__Mecellem-Qwen3-1.7B-TR "Bende geliyorum."
+python scripts/correct.py --adapter outputs/kaggle/ana_egitim/repo/outputs/adapters/d2_v3__Mecellem-Qwen3-1.7B-TR    # etkileşimli
+python scripts/correct.py --adapter outputs/adapters/pilot2__Mecellem-Qwen3-1.7B-TR --mode label "Bende geliyorum."
 ```
 
 - Adaptör klasörü yerelde olmalı (`adapter_config.json`, `adapter_model.safetensors`, tokenizer dosyaları). Pilot zip'i ağırlıkları içermez; Kaggle çıktısından ayrıca indirilir.

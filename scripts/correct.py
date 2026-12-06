@@ -7,6 +7,10 @@ model 4-bit yüklenir, yerelde (CPU) fp32. Adaptör aynı olsa da ağırlıklar
 birebir aynı olmadığı için çıktı, raporda skorlanan çıktıdan yer yer farklı
 olabilir. Skor için her zaman predict.py + evaluate.py kullanılır.
 
+Varsayılan talimat "yalnızca düzelt"tir (K29: kural etiketi 2026-12-02'de
+modelden çıkarıldı; D1, D2 ve D2-v4 bu talimatla eğitildi). Etiketli eski pilot
+adaptörleri için --mode label verilir.
+
 Cümle üç yoldan verilebilir:
     python scripts/correct.py --adapter <klasör> "cümle 1" "cümle 2"
     python scripts/correct.py --adapter <klasör> --file cumleler.txt    # satır başına bir cümle
@@ -54,7 +58,7 @@ def main() -> None:
     parser.add_argument("--adapter", help="LoRA adaptörünün klasörü (verilmezse temel model eğitimsiz haliyle çalışır)")
     parser.add_argument("--model", help="temel modelin Hugging Face kimliği (varsayılan: adaptörün kayıtlı temel modeli)")
     parser.add_argument("--config", default="configs/base.yaml")
-    parser.add_argument("--mode", default=MODE_LABEL, choices=[MODE_LABEL, MODE_CORRECT], help="label = düzelt ve etiketle (varsayılan), correct = yalnızca düzelt")
+    parser.add_argument("--mode", default=MODE_CORRECT, choices=[MODE_LABEL, MODE_CORRECT], help="correct = yalnızca düzelt (varsayılan, K29), label = düzelt ve etiketle (eski pilot adaptörleri için)")
     parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda"])
     args = parser.parse_args()
 
