@@ -13,6 +13,39 @@ Kayıt biçimi:
 - Sıradaki adım:
 ```
 
+## 2026-12-06, görev 04 (hedefli veri turu D2-v4, rapor 08)
+
+- Yapılan:
+  - Kullanıcı kararıyla hedefli veri turu eklendi. Kapsam ve seçim kuralı test setleri açılmadan K32'de donduruldu; K25'e not düşüldü. D1 ve D2 değişmedi.
+  - Doğrulama verisine dayanarak kapsam daraltıldı:
+    - Harf uzatma dışarıda kaldı: `oscar_dev` uzatmayı 19'un 17'sinde koruyor, GPT GEC 88'in 58'inde kısaltıyor.
+    - Hedef kirliliğinin %0,18 olduğu ölçüldü.
+    - GECTurk'te `rule_1` için 4.244, `rule_6` için 11.632 serbest cümle bulundu.
+  - Kod:
+    - yardımcı fiil üreticisi (`find_yardimci_fiil`), hedef denetimi (`target_errors`), Zemberek ile yardımcı fiil ve bulunma eki denetimi;
+    - `prepare_data.py --step sample_v4 / leakage_v4`;
+    - karışımda hariç listesi (`mix.exclude`);
+    - `run_pilot.py --adapter-from / --run-suffix` (hazır adaptörle yalnızca tahmin);
+    - `edge_dev_v4` skorlama ve özet desteği.
+
+    v3 üretiminin kategori listesi sabitlendi (`V3_CATEGORIES`); yeni bulucu v3'ü değiştirmiyor.
+  - Veri üretildi:
+    - `v4_haric` 117;
+    - `gecturk_dada_v4` 4.399;
+    - `edge_train_v4_ek` 2.800;
+    - `edge_dev_v4` 180.
+
+    D2-v4 70.983 örnek. Sızıntı taraması temiz. Kaggle'daki v3 kopyalarının yereldekilerle birebir aynı olduğu doğrulandı.
+  - Yerel duman testi: D2-v4 eğitimi ve hazır adaptörle tahmin, 7 setin hepsinde geçti.
+  - Kaggle not defteri hazırlandı (D2-v4 eğitimi, ardından D2 ve D1 için `__n512` tahminleri). Adaptör veri seti klasörü yerelde hazır (155 MB); yüklenmedi.
+- Ölçülen: Yalnızca veri istatistikleri; model koşusu yok. Yardımcı fiil hataları 472 bitiştirme, 192 ayırma, 136 ünsüz tekleşmesi.
+- Karar ya da değişiklik: K32 (yeni), K25 notu.
+- Sorun ya da açık soru: Kaggle'a yükleme için kullanıcı onayı gerekiyor: veri seti yeni sürümü ve yeni özel adaptör veri seti. Commit ve push için de onay gerekiyor.
+- Sıradaki adım:
+  - Onayla commit, push, yüklemeler ve Kaggle koşusu (yaklaşık 5 saat).
+  - Sonra K32'deki seçim kuralıyla D2 ile D2-v4'ün karşılaştırılması.
+  - Ardından emniyet kemeri eşiği ve iki geçişli çıkarım.
+
 ## 2026-12-04 (gece), görev 04 (D1 ve D2 ana eğitimleri, rapor 07)
 
 - Yapılan:

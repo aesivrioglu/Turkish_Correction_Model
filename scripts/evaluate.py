@@ -46,6 +46,8 @@ TESTSETS = {
     "gecturk_dev_2k_tdk": {"file": "gecturk_dev_2k_tdk.jsonl", "official_m2": None},
     "gpt_dev_tdk": {"file": "gpt_dev_tdk.jsonl", "official_m2": None},
     "oscar_dev_tdk": {"file": "oscar_dev_tdk.jsonl", "official_m2": None},
+    # v4 (K32, rapor 08): yeni kategorilerin doğrulama seti (yardımcı fiil, ek klavye, de/da dokunulmaz).
+    "edge_dev_v4": {"file": "edge_dev_v4.jsonl", "official_m2": None},
 }
 NOT_READY = ("gecturk_dev",)
 PROGRESS_EVERY = 300

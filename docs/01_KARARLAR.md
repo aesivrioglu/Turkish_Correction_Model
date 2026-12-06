@@ -260,6 +260,8 @@ Tarih: 2026-11-23 (kullanıcı onayıyla).
 2. **Nicemleme kıyası:** Çıkarımda fp16, 8-bit ve 4-bit karşılaştırılır. Raporlama amaçlıdır.
 3. **İki geçişli çıkarım:** Modelin çıktısı bir kez daha modele verilir. Seçim amaçlıdır; doğrulamada daha iyiyse nihai yapılandırmaya girer.
 
+**2026-12-06 notu (kullanıcı kararı):** Listeye dördüncü madde olarak hedefli veri turu (D2-v4) eklendi. Kapsamı ve seçim kuralı test setleri açılmadan K32'de donduruldu.
+
 ### K26. Verimlilik ve genellenebilirlik ölçümleri
 
 Tarih: 2026-11-23 (kullanıcı onayıyla).
@@ -348,3 +350,33 @@ Tarih: 2026-12-03. Kullanıcı uç durumların güncel TDK kılavuzuna göre den
   - Bağlama bağlı de/da.
   - Ayrı da bitişik de yazılabilen `ile`, `idi`, `imiş`, `ise`, `iken`.
 - **Bedel:** `gecturk_dev_2k` altınında bu kurallara aykırı yaklaşık 18 yer var; TDK'ye uyan model orada yanlış pozitif alır (precision'da yaklaşık 1 puan). Test setlerindeki etkisi bilinmiyor; sınırlılık olarak raporlanır.
+
+### K32. Hedefli veri turu: D2-v4 (ön kayıt)
+
+Tarih: 2026-12-06. Kullanıcı kararı ("Evet, v4'ü ekle"). Test setleri bu tarihte hiç açılmadı. Ayrıntı: `raporlar/08_v4_veri_turu.md`.
+
+- **Karar:** D1 ve D2 değişmez. D2'nin bütün verisine hedefli eklemeler yapılarak üçüncü bir yapılandırma (D2-v4, `configs/d2_v4.yaml`) bir kez eğitilir. Kapsam aşağıdaki listeyle sınırlıdır ve bu notla dondurulur. Ayarlar Kapı B'deki gibi: Mecellem, `max_len` 512, 1 epoch, learning rate 2e-4.
+  1. **Hedef temizliği:** D2'nin v3 dosyalarında hedefinde bilinen yazım yanlışı kalmış 117 örnek eğitimde atlanır (`v4_haric`). Bulunanlar: `farketti`, `kayıt oldu`, `üstüste`, `hoşgeldiniz` ve dil modeli artığı `Correct:`.
+  2. **de/da ek seti:** GECTurk'ün v3'te ve uç durum taşıyıcısı olarak kullanılmayan cümlelerinden 2.000 `rule_1`, 2.000 `rule_6` ve 400 `rule_22` (`gecturk_dada_v4`).
+  3. **Yeni uç durum kategorisi, yardımcı fiil:** etmek ve olmak birleşikleri, iki yönde: `fark etti → farketti`, `kaybetti → kayıp etti`, `hissetti → hisetti`. 800 hatalı ve 400 dokunulmaz cümle. GECTurk'te bu kuralların (`rule_17`, `rule_18`) bütün örnekleri v3'te kullanılmıştı.
+  4. **Ek örnekler:** 1.000 klavye hatası. Ayrıca bağlaç de/da ile bulunma ekinin aynı cümlede doğru yazıldığı 600 dokunulmaz cümle.
+
+  Yeni kategoriler için ayrı bir doğrulama seti üretilir (`edge_dev_v4`, 180 cümle). Eski doğrulama setleri değişmez.
+- **Neden:** D1 ve D2'nin doğrulama sonuçlarından üç zayıflık çıktı (rapor 07):
+  - D2 bağlaç de/da'da D1'in gerisinde (`rule_1` cümle bazında 18'e 4) ve doğru yazılmış bulunma ekini ayırıyor (`Çanakkale'de → Çanakkale de`);
+  - klavye hatası en zayıf uç durum kategorisi (F0.5 73,9);
+  - eğitim hedeflerinde, Zemberek'in kelime saydığı için süzgeçten geçen yanlışlar var (`farketmek`, `haketmek`).
+
+  Test setleri açılmadan yapılan son veri değişikliği budur.
+- **Bilinçli dışarıda:** Harf uzatmalı sözcükler (`istiyoruzzzz`). Doğrulama setleri çelişiyor: `oscar_dev` altınları uzatmayı 19 sözcüğün 17'sinde koruyor, GPT GEC eğitim hedefleri 88 sözcüğün 58'inde kısaltıyor. Bu girdilerdeki tekrar döngüsü emniyet kemerine bırakılır.
+- **Seçim kuralı (önceden):** D2-v4 iki koşulla ana model olur:
+  - `gecturk_dev_2k`, `gpt_dev` ve `oscar_dev` setlerinin hiçbirinde D2'den anlamlı biçimde kötü değil (eşleştirilmiş bootstrap, %95 aralığın tamamı sıfırın altında değil);
+  - bu üç setin ortalama F0.5'i D2'ninkinden yüksek.
+
+  Bu koşullar sağlanmazsa D2 ana model kalır. Her iki durumda da D1, D2 ve D2-v4 test setlerinde birer kez ölçülür ve üçü de raporlanır. Karşılaştırmada D2'nin tahminleri de aynı üretim sınırıyla (512) yeniden üretilir.
+- **Etkilenen kararlar:**
+  - K25: keşif listesine dördüncü bir madde eklenmiş olur. Diğer üç madde aynı kalır.
+  - K20: Kapı B'de donan D1 ve D2 değişmez; D2-v4 ayrı bir yapılandırmadır.
+- **Bedel:**
+  - Yaklaşık 3,7 GPU saati.
+  - D2-v4 D2'den birden çok şeyle ayrıldığı için hangi eklemenin ne kadar etki ettiği ayrıştırılamaz. Sonuç "hedefli veri turunun toplam etkisi" olarak raporlanır.

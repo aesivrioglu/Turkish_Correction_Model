@@ -115,3 +115,11 @@ def test_changed_word_ratio():
     assert changed_word_ratio("Bu bir deneme.", "Bu bir deneme.") == 0.0
     assert changed_word_ratio("cok guzel bir gun", "çok güzel bir gün") == 0.0  # iskelet aynı
     assert changed_word_ratio("Bu olanağıda var dimi", "Bu olanağı da var değil mi") == 0.5
+
+
+def test_aux_and_locative_checkers_ignore_empty_and_punctuation():
+    from trgec.quality import zemberek_aux_lemma, zemberek_locative_checker
+
+    aux, loc = zemberek_aux_lemma(), zemberek_locative_checker()
+    assert aux("") is None and aux("-") is None and aux("etti") == "etmek"
+    assert not loc("") and not loc("--da") and loc("evde")

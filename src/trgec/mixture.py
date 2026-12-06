@@ -7,6 +7,7 @@
       sources:
         - {file: gecturk_train_24k}
         - {file: gpt_train_24k, limit: 3000}
+      exclude: v4_haric                                           # isteğe bağlı (K32): bu dosyadaki kimlikler atlanır
 
 Alt küme dosyaları zaten karıştırılmış olduğu için ilk N kayıt rastgele bir örnektir.
 """
@@ -43,5 +44,12 @@ def load_training_records(config: dict[str, Any]) -> list[dict[str, Any]]:
     ids = [record["id"] for record in records]
     if len(set(ids)) != len(ids):
         raise ValueError("Karışımda aynı kimlik birden çok kez var")
+    if config["mix"].get("exclude"):
+        # Hedefinde bilinen yazım yanlışı kalmış örnekler (K32, rapor 08): dosyalar değişmez, liste ayrı tutulur.
+        excluded = {record["id"] for record in read_jsonl(processed / f"{config['mix']['exclude']}.jsonl")}
+        missing = excluded - set(ids)
+        if missing:
+            raise ValueError(f"Hariç listesinde karışımda olmayan {len(missing)} kimlik var (ör. {sorted(missing)[0]})")
+        records = [record for record in records if record["id"] not in excluded]
     random.Random(config["seed"]).shuffle(records)
     return records

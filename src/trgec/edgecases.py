@@ -156,6 +156,9 @@ class Context:
     is_word: Callable[[str], bool]
     proper_stems: frozenset[str] = frozenset()
     is_predicate: Callable[[str], bool] = lambda word: True
+    # v4 (rapor 08): sözcük etmek ya da olmak yardımcı fiilinin çekimiyse "etmek"/"olmak", değilse None.
+    # Verilmezse yardımcı fiil kategorisi aday bulmaz.
+    aux_lemma: Callable[[str], str | None] = lambda word: None
 
 
 # --- Sözcük listeleri (TDK kılavuzu ve sözlükle doğrulandı; rapor 05) -----------------------------
@@ -979,6 +982,134 @@ def find_bosluk(tokens, locked, ctx, rng) -> list[Candidate]:
     return rng.sample(merges, min(len(merges), 3)) + splits[:3]
 
 
+# --- v4: etmek ve olmak ile kurulan birleşik fiiller (2026-12-06, rapor 08) ----------------------
+# TDK, Birleşik Kelimelerin Yazılışı: etmek, olmak yardımcı fiilleriyle kurulan birleşik fiillerde ses
+# düşmesi ya da türemesi olmazsa sözcükler ayrı yazılır (fark etmek, var olmak); olursa bitişik yazılır
+# (kaybetmek, hissetmek). GECTurk'te bu iki kuralın (rule_17, rule_18) bütün örnekleri v3'te kullanıldı.
+
+# Ayrı yazılan ad ve alabildiği yardımcı fiiller. Yalnızca gerçek metinde bitişik yazıldığı görülen sık adlar.
+AUX_SEPARATE: dict[str, frozenset[str]] = {
+    **{noun: frozenset({"etmek"}) for noun in (
+        "fark", "hak", "terk", "kabul", "yardım", "rica", "teşekkür", "dans", "park", "iptal", "takip",
+        "kontrol", "tespit", "devam", "ihmal", "tercih", "tahmin", "tebrik", "tamir",
+    )},
+    "var": frozenset({"etmek", "olmak"}),
+    "yok": frozenset({"etmek", "olmak"}),
+}
+# Ses olaylı (bitişik) birleşikler: bitişik biçimdeki gövde -> (adın kendisi, yanlış yazımın türü, yardımcı fiiller).
+# "ayrı": kaybetti -> kayıp etti (ünlü düşmesi geri alınır); "tek": hissetti -> hisetti (ünsüz türemesi yapılmaz).
+AUX_JOINED: dict[str, tuple[str, str, frozenset[str]]] = {
+    "kayb": ("kayıp", "ayrı", frozenset({"etmek", "olmak"})),
+    "kayd": ("kayıt", "ayrı", frozenset({"etmek", "olmak"})),
+    "sabr": ("sabır", "ayrı", frozenset({"etmek"})),
+    "seyr": ("seyir", "ayrı", frozenset({"etmek"})),
+    "emr": ("emir", "ayrı", frozenset({"etmek"})),
+    "keşf": ("keşif", "ayrı", frozenset({"etmek"})),
+    "nakl": ("nakil", "ayrı", frozenset({"etmek"})),
+    "şükr": ("şükür", "ayrı", frozenset({"etmek"})),
+    "kahr": ("kahır", "ayrı", frozenset({"etmek"})),
+    "haps": ("hapis", "ayrı", frozenset({"etmek"})),
+    "hiss": ("his", "tek", frozenset({"etmek"})),
+    "redd": ("red", "tek", frozenset({"etmek"})),
+    "hall": ("hal", "tek", frozenset({"etmek", "olmak"})),
+    "zann": ("zan", "tek", frozenset({"etmek"})),
+    "aff": ("af", "tek", frozenset({"etmek"})),
+}
+# Yardımcı fiilden türemiş adlar birleşik fiil sayılmaz: varoluş bitişik yazılır.
+_AUX_NOUN_FORMS = ("oluş", "ediş", "etiş")
+
+
+def _plain_or_initial(core: str, i: int) -> bool:
+    """Sözcük küçük harfli mi, ya da cümle başında yalnızca ilk harfi büyük mü?"""
+    lower = tr_lower(core)
+    return core == lower or (i == 0 and core == tr_upper(lower[:1]) + lower[1:])
+
+
+def find_yardimci_fiil(tokens, locked, ctx, rng) -> list[Candidate]:
+    """etmek ve olmak birleşiklerinin yazımı, iki yönde (TDK, Birleşik Kelimelerin Yazılışı):
+    ayrı yazılması gerekeni bitiştirmek (fark etti -> farketti, var olan -> varolan) ve bitişik yazılması
+    gerekeni ayırmak ya da ses olayını yapmamak (kaybetti -> kayıp etti, hissetti -> hisetti).
+
+    Bitiştirilmiş yanlış biçimler sözlük denetiminden geçmez: Zemberek "farketmek" ve "varolmak"ı
+    kelime sayıyor. Bu yüzden ad listesi kısa ve elle seçilmiş tutuldu.
+    """
+    out = []
+    for i in range(len(tokens) - 1):
+        if locked[i] or locked[i + 1]:
+            continue
+        a_lead, a_core, a_trail = split_token(tokens[i])
+        b_lead, b_core, b_trail = split_token(tokens[i + 1])
+        if a_trail or b_lead or not a_core or not b_core or not b_core.islower() or not _plain_or_initial(a_core, i):
+            continue
+        noun = tr_lower(a_core)
+        auxes = AUX_SEPARATE.get(noun)
+        # "devam etmek" metinde çok sık; seyreltilmezse bu kategorinin hatalarının altıda birini tek başına alıyor.
+        if noun == "devam" and rng.random() < 0.7:
+            continue
+        if auxes and not b_core.startswith(_AUX_NOUN_FORMS) and ctx.aux_lemma(b_core) in auxes:
+            out.append((i, i + 2, [[a_lead + a_core + b_core + b_trail]]))
+    for i, lead, core, trail in _free_cores(tokens, locked):
+        if not core.isalpha() or not _plain_or_initial(core, i):
+            continue
+        lower = tr_lower(core)
+        for stem, (noun, kind, auxes) in AUX_JOINED.items():
+            if not lower.startswith(stem) or len(lower) <= len(stem):
+                continue
+            rest = lower[len(stem):]
+            if not rest.startswith(_AUX_NOUN_FORMS) and ctx.aux_lemma(rest) in auxes:
+                if kind == "ayrı":
+                    out.append((i, i + 1, [[lead + match_case(core, noun), rest + trail]]))
+                elif not ctx.is_word(noun + rest):
+                    out.append((i, i + 1, [[lead + match_case(core, noun + rest) + trail]]))
+            break
+    return out
+
+
+# v4 hedef temizliği için bilinen yanlış yazımlar (yalnızca süzgeçte kullanılır; v3 üretimini etkilemez).
+# Hepsi TDK'de ayrı yazılır: üst üste, sıra dışı, art arda, bir sürü, hoş geldin, hoş bulduk, hoşça kal, ya da.
+V4_JOINED_WRONG = frozenset({
+    "üstüste", "sıradışı", "artarda", "birsürü", "hoşgeldin", "hoşgeldiniz", "hoşbulduk", "hoşçakal", "yada",
+})
+_ARTIFACT_RE = re.compile(r"\b(Correct|Corrected|Correction|Output|Answer)\s*:")
+
+
+def target_errors(text: str, aux_lemma: Callable[[str], str | None], is_word: Callable[[str], bool]) -> list[str]:
+    """Bir eğitim hedefinde kalmış, bağlama bakmadan söylenebilen yazım yanlışları (v4 temizliği, rapor 08).
+
+    Hedef yanlışsa model yanlışı doğru diye öğrenir. Bulunanlar: dil modeli artıkları ("Correct:"),
+    bitiştirilmiş etmek/olmak birleşikleri (farketti), ayrılmış ya da ünsüzü tekleşmiş ses olaylı
+    birleşikler (kayıp etti, hisetti) ve bilinen bitişik yanlışlar (üstüste). #etiket, @kullanıcı ve
+    adresler atlanır. Ünsüzü tekleşmiş biçim gerçek bir kelimeyse (afet) yanlış sayılmaz.
+    """
+    found = ["artık"] if _ARTIFACT_RE.search(text) else []
+    words = [w for w in text.split() if not w.startswith(("#", "@", "http", "www."))]
+    known = set(JOINED_TO_SEPARATE) | set(COMMON_MISSPELLINGS.values()) | V4_JOINED_WRONG
+    split_nouns = {noun: auxes for noun, kind, auxes in AUX_JOINED.values() if kind == "ayrı"}
+    single_nouns = {noun: auxes for noun, kind, auxes in AUX_JOINED.values() if kind == "tek"}
+    cores = [tr_lower(split_token(w)[1]) for w in words]
+    for k, core in enumerate(cores):
+        if core in known:
+            found.append(core)
+            continue
+        for nouns in (AUX_SEPARATE, single_nouns):
+            for noun, auxes in nouns.items():
+                rest = core[len(noun):]
+                if core.startswith(noun) and rest and not rest.startswith(_AUX_NOUN_FORMS) and aux_lemma(rest) in auxes:
+                    if nouns is AUX_SEPARATE or not is_word(core):
+                        found.append(core)
+        if core in split_nouns and k + 1 < len(cores) and aux_lemma(cores[k + 1]) in split_nouns[core]:
+            if not split_token(words[k])[2]:
+                found.append(f"{core} {cores[k + 1]}")
+    return found
+
+
+# v3 karışımının kategorileri; v3 üretimi bu listeyle yapıldı ve yeniden üretimde aynı kalmalı.
+V3_CATEGORIES = (
+    "kesme_eksik", "kesme_fazla", "sayi_eki", "kisaltma_eki", "ki_eki", "soru_eki", "buyuk_harf", "alinti_uyum",
+    "yaygin_yanlis", "turkce_karakter", "klavye", "konusma_dili", "bitisik_ayri", "ozel_ad_eki", "noktalama",
+    "cumle_siniri", "bosluk",
+)
+
 FINDERS: dict[str, Callable] = {
     "kesme_eksik": find_kesme_eksik,
     "kesme_fazla": find_kesme_fazla,
@@ -997,6 +1128,7 @@ FINDERS: dict[str, Callable] = {
     "noktalama": find_noktalama,
     "cumle_siniri": find_cumle_siniri,
     "bosluk": find_bosluk,
+    "yardimci_fiil": find_yardimci_fiil,  # v4
 }
 
 
@@ -1065,7 +1197,7 @@ def features(sentence: str, ctx: Context, categories: list[str] | None = None) -
     """Cümlede doğru örneği bulunan kategoriler (dokunulmaz örnek seçimi için)."""
     draft = Draft.of(sentence)
     rng = random.Random(0)
-    names = categories if categories is not None else list(FINDERS)
+    names = categories if categories is not None else list(V3_CATEGORIES)
     return [name for name in names if FINDERS[name](draft.tokens, draft.locked, ctx, rng)]
 
 

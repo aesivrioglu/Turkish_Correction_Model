@@ -288,3 +288,41 @@ def zemberek_predicate_checker() -> Callable[[str], bool]:
         return False
 
     return is_predicate
+
+
+# Yardımcı fiillerin Zemberek'teki sözlük biçimleri; edilgen ve dönüşlü biçimler de sayılır.
+_AUX_LEMMAS = {"etmek": "etmek", "edilmek": "etmek", "olmak": "olmak", "olunmak": "olmak"}
+
+
+def zemberek_aux_lemma() -> Callable[[str], str | None]:
+    """Sözcük etmek ya da olmak yardımcı fiilinin bir çekimi mi (etti, edecek, edildi, oldu, olan)?
+
+    v4'teki yardımcı fiil kategorisi için (rapor 08). Döndürülen değer "etmek", "olmak" ya da None.
+    "etki", "etek", "oluş" gibi kendi kökü olan sözcükler yardımcı fiil sayılmaz.
+    """
+    morphology = _zemberek_morphology()
+
+    @lru_cache(maxsize=None)
+    def aux_lemma(word: str) -> str | None:
+        if not word.isalpha():  # boş ya da noktalama: Zemberek boş sözcükte hata veriyor
+            return None
+        for analysis in morphology.analyze(tr_lower(word)):
+            lemma = analysis.format_string()[1:].split(":", 1)[0]
+            if lemma in _AUX_LEMMAS:
+                return _AUX_LEMMAS[lemma]
+        return None
+
+    return aux_lemma
+
+
+def zemberek_locative_checker() -> Callable[[str], bool]:
+    """Sözcük bulunma ekiyle bitiyor mu (evde, seferde, Çanakkale'de)? v4'teki de/da dokunulmaz örnekleri için."""
+    morphology = _zemberek_morphology()
+
+    @lru_cache(maxsize=None)
+    def is_locative(word: str) -> bool:
+        if not re.search(r"[dt][ae]$", word) or not word.replace("'", "").replace("’", "").isalpha():
+            return False
+        return any(analysis.format_string().endswith(("de:Loc", "da:Loc", "te:Loc", "ta:Loc")) for analysis in morphology.analyze(word))
+
+    return is_locative

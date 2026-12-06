@@ -7,4 +7,4 @@ mix:
     - {file: gecturk_train_v3}
     - {file: edge_train_v3}                 # rapor 06: yalnızca haber taşıyıcılı uç durum (K30)
 pilot:
-  eval_sets: [gecturk_dev_2k, gpt_dev, gpt_dev_clean, oscar_dev, oscar_dev_clean, edge_dev]   # yalnızca doğrulama setleri; test setleri nihai değerlendirmede
+  eval_sets: [gecturk_dev_2k, gpt_dev, gpt_dev_clean, oscar_dev, oscar_dev_clean, edge_dev, edge_dev_v4]   # yalnızca doğrulama setleri; edge_dev_v4 K32 ile eklendi (eğitim verisi değişmedi)

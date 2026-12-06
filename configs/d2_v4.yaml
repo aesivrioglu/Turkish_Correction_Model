@@ -1,0 +1,19 @@
+# D2-v4 (K32, ön kayıt 2026-12-06; rapor 08): D2'nin bütün verisi + hedefli veri turu. D1 ve D2 değişmez.
+# Ekler: de/da ek seti (GECTurk rule_1, rule_6, rule_22), yardımcı fiil kategorisi, ek klavye hataları,
+# de/da dokunulmaz örnekleri. Hedefinde bilinen yazım yanlışı kalmış v3 örnekleri atlanır (v4_haric).
+# Ayarlar Kapı B'deki gibi: max_len 512, 1 epoch, learning rate 2e-4.
+inherits: base.yaml
+run_name: d2_v4
+mix:
+  gecturk_label_ratio: 0.0          # K29: kural etiketi yok
+  exclude: v4_haric                 # K32: hedef temizliği; liste sample_v4 adımında üretilir
+  sources:
+    - {file: gecturk_train_v3}
+    - {file: edge_train_v3}
+    - {file: edge_train_v3_organik}
+    - {file: gpt_train_v3}
+    - {file: organic_clean_v3}
+    - {file: gecturk_dada_v4}               # K32: de/da ek seti
+    - {file: edge_train_v4_ek}              # K32: yardımcı fiil, ek klavye, de/da dokunulmaz
+pilot:
+  eval_sets: [gecturk_dev_2k, gpt_dev, gpt_dev_clean, oscar_dev, oscar_dev_clean, edge_dev, edge_dev_v4]   # yalnızca doğrulama setleri

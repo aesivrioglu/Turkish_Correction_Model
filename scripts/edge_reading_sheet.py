@@ -47,6 +47,9 @@ CATEGORY_GUIDE = {
     "noktalama": ("Noktalama ve boşluk", "İşaret önceki sözcüğe bitişik, sonrasında bir boşluk; soru eki olan cümle soru işaretiyle biter."),
     "cumle_siniri": ("Cümle sınırı", "Cümle noktayla biter, sonraki cümle büyük harfle başlar (koymuşlar. Fiyat)."),
     "bosluk": ("Boşluk hatası", "İki sözcük birleşmiş ya da bir sözcük bölünmüş (merasimsalonu, a meliyat)."),
+    # v4 (K32, rapor 08)
+    "yardimci_fiil": ("etmek ve olmak birleşikleri", "Ses olayı yoksa ayrı (fark etti, var olan), varsa bitişik (kaybetti, hissetti, kaydoldu)."),
+    "de_da": ("Bağlaç de/da ve bulunma eki", "Bağlaç de/da ayrı yazılır (evde de), bulunma eki bitişik (Çanakkale'de, seferde). Cümle olduğu gibi kalmalı."),
 }
 
 COLUMNS = [
@@ -87,7 +90,7 @@ def category_of(record: dict) -> str:
 
 def rows_for(records: list[dict], ctx: Context) -> tuple[list[list[str]], int]:
     """Tablo satırları ve dokunulmaz cümlelerden yeri bulunamayanların sayısı."""
-    order = {name: k for k, name in enumerate(FINDERS)}
+    order = {name: k for k, name in enumerate([*FINDERS, "de_da"])}
     records = sorted(records, key=lambda r: (order[category_of(r)], not r["rules"], r["id"]))
     rows, unmarked = [], 0
     for number, record in enumerate(records, start=1):
@@ -99,7 +102,7 @@ def rows_for(records: list[dict], ctx: Context) -> tuple[list[list[str]], int]:
             change = " ; ".join(f"{e['after']} → {e['before']}" for e in edits)
             rows.append([str(number), record["id"], label, "hatalı", guide, source, target, change, "", "", ""])
         else:
-            spans = candidate_spans(record["target"], category, ctx)
+            spans = candidate_spans(record["target"], category, ctx) if category in FINDERS else []
             tokens = record["target"].split()
             if spans:
                 change = "dikkat: " + " ; ".join(" ".join(tokens[s:e]) for s, e in spans)
@@ -130,10 +133,13 @@ def main() -> None:
         raise SystemExit("Cümlelerde bütün işaret çiftleri geçiyor; işaretleme karışır.")
     OPEN, CLOSE = free[0]
 
-    from trgec.quality import zemberek_predicate_checker, zemberek_word_checker
+    from trgec.quality import zemberek_aux_lemma, zemberek_predicate_checker, zemberek_word_checker
 
     stem_texts = [r["target"] for name in ("gecturk_train_v3", "edge_train_v3") for r in read_jsonl(processed / f"{name}.jsonl")]
-    ctx = Context(is_word=zemberek_word_checker(), proper_stems=collect_proper_stems(stem_texts), is_predicate=zemberek_predicate_checker())
+    ctx = Context(
+        is_word=zemberek_word_checker(), proper_stems=collect_proper_stems(stem_texts),
+        is_predicate=zemberek_predicate_checker(), aux_lemma=zemberek_aux_lemma(),
+    )
     rows, unmarked = rows_for(records, ctx)
 
     out = Path(args.out)

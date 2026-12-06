@@ -4,7 +4,8 @@ Bu görevlerin ayrıntılı tanımı, önceki görevin sonuçlarına göre yazı
 
 ## Görev 04: İki eğitim (H4 ile H5)
 
-- D1 ve D2'yi Kapı B'de dondurulan ayarlarla eğit.
+- D1 ve D2'yi Kapı B'de dondurulan ayarlarla eğit. **Yapıldı (2026-12-04, rapor 07).**
+- Hedefli veri turu D2-v4 (K32, 2026-12-06, rapor 08): veri hazır; Kaggle koşusu ve K32'deki seçim kuralı bekliyor.
 - Emniyet kemeri eşiğini GECTurk dev ve OSCAR dev üzerinde seç: F0.5'i en çok artıran ya da aşırı düzeltmeyi %5'in altına indiren en gevşek eşik. Test setlerine bakma.
 - İki modelin üç test setindeki tahminlerini kemerli ve kemersiz üret.
 - Sonuç tablosu: 4 sistem (etiketleyici, mT5, D1, D2) × 3 test seti; P, R, F0.5 ve güven aralığı.

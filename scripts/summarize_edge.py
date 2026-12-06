@@ -38,13 +38,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--run", required=True, help="outputs/eval altındaki koşu klasörü")
     parser.add_argument("--predictions", required=True, help="edge_dev tahmin dosyası (JSONL)")
+    parser.add_argument("--set", default="edge_dev", dest="name", help="edge_dev ya da edge_dev_v4 (K32)")
     parser.add_argument("--config", default="configs/base.yaml")
     args = parser.parse_args()
     config = load_config(args.config)
 
-    gold = {r["id"]: r for r in read_jsonl(Path(config["paths"]["processed"]) / "edge_dev.jsonl")}
+    gold = {r["id"]: r for r in read_jsonl(Path(config["paths"]["processed"]) / f"{args.name}.jsonl")}
     hyp = {r["id"]: squeeze_spaces(r["hypothesis"]) for r in read_jsonl(Path(args.predictions))}
-    scores = json.loads((Path(config["paths"]["outputs"]) / "eval" / args.run / "edge_dev.json").read_text(encoding="utf-8"))
+    scores = json.loads((Path(config["paths"]["outputs"]) / "eval" / args.run / f"{args.name}.json").read_text(encoding="utf-8"))
     counts = dict(zip(scores["ids"], scores["sentence_counts"]["cs"]))
 
     rows: dict[str, dict] = defaultdict(lambda: {"n": 0, "exact": 0, "tp": 0, "fp": 0, "fn": 0, "contrast": 0, "broken": 0})
@@ -79,7 +80,7 @@ def main() -> None:
     p, r, f = f_beta(total["tp"], total["fp"], total["fn"])
     print(f"{'TOPLAM':16s} {total['n']:4d} {100*total['exact']/max(total['n'],1):6.1f} {100*p:6.1f} {100*r:6.1f} {100*f:6.1f} "
           f"{total['contrast']:10d} {100*total['broken']/max(total['contrast'],1):8.1f}")
-    out = Path(config["paths"]["outputs"]) / "eval" / args.run / "edge_dev_categories.json"
+    out = Path(config["paths"]["outputs"]) / "eval" / args.run / f"{args.name}_categories.json"
     out.write_text(json.dumps({"categories": result, "total": total}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("->", out)
 

@@ -34,3 +34,13 @@ def test_bad_mixes_are_refused(tmp_path):
         load_training_records(_config(tmp_path, {"sources": [{"file": "a", "limit": 99}]}))
     with pytest.raises(ValueError):
         load_training_records(_config(tmp_path, {"sources": [{"file": "a"}, {"file": "a"}]}))
+
+
+def test_exclude_list_drops_ids(tmp_path):
+    config = _config(tmp_path, {"sources": [{"file": "a"}, {"file": "b"}], "exclude": "haric"})
+    write_jsonl([{"id": "a-1", "file": "a", "errors": ["farketti"]}, {"id": "b-2", "file": "b", "errors": ["artık"]}], tmp_path / "haric.jsonl")
+    assert sorted(r["id"] for r in load_training_records(config)) == ["a-0", "a-2", "a-3", "a-4", "b-0", "b-1"]
+    # Liste karışımda olmayan bir kimlik içeriyorsa yanlış dosya verilmiş demektir.
+    write_jsonl([{"id": "z-9"}], tmp_path / "haric.jsonl")
+    with pytest.raises(ValueError):
+        load_training_records(config)

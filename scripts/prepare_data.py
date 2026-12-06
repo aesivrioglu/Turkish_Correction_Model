@@ -50,11 +50,29 @@ from trgec.convert import (
     read_jsonl,
     write_jsonl,
 )
-from trgec.edgecases import FINDERS, Context, collect_proper_stems, corrupt, features, missing_apostrophe, tdk_normalize
+from trgec.edgecases import (
+    V3_CATEGORIES,
+    Context,
+    collect_proper_stems,
+    corrupt,
+    features,
+    missing_apostrophe,
+    split_token,
+    target_errors,
+    tdk_normalize,
+)
 from trgec.leakage import dedupe_records, match_keys, run_keys, split_by_overlap, split_by_shared_run
-from trgec.quality import edit_profile, is_good_clean, is_good_pair, zemberek_predicate_checker, zemberek_word_checker
+from trgec.quality import (
+    edit_profile,
+    is_good_clean,
+    is_good_pair,
+    zemberek_aux_lemma,
+    zemberek_locative_checker,
+    zemberek_predicate_checker,
+    zemberek_word_checker,
+)
 from trgec.sampling import Reservoir, capped_sample, mix_with_clean, rule_counts, stratified_sample
-from trgec.text import normalize_for_match, squeeze_spaces
+from trgec.text import normalize_for_match, squeeze_spaces, tr_lower
 
 # data/raw altındaki dosya adları (kaynak ve sürümler: docs/raporlar/01_tokenizasyon.md)
 OSCAR_TEST_DIR = "oscar_gec_test"
@@ -100,6 +118,13 @@ LEAKAGE_PAIRS_V3 = {
     "gpt_train_v3": _V3_AGAINST + ("edge_dev",),
     "organic_clean_v3": _V3_AGAINST + ("edge_dev",),
     "edge_dev": TEST_SETS + ("gecturk_train_v3", "gpt_train_v3", "organic_clean_v3"),
+}
+# v4 (K32, rapor 08): D2-v4'ün ek dosyaları ve yeni kategorilerin doğrulama seti.
+_V4_AGAINST = _V3_AGAINST + ("edge_dev", "edge_dev_v4")
+LEAKAGE_PAIRS_V4 = {
+    "gecturk_dada_v4": _V4_AGAINST,
+    "edge_train_v4_ek": _V4_AGAINST,
+    "edge_dev_v4": TEST_SETS + ("gecturk_train_v3", "gpt_train_v3", "organic_clean_v3", "edge_train_v3", "edge_train_v3_organik"),
 }
 
 NOT_WRITTEN = ("download",)
@@ -704,7 +729,10 @@ def _add_noise(records: list[dict], ratio: float, seed: int) -> Counter:
     return added
 
 
-def _build_edge_sets(carriers: list[dict], reserve: list[dict], ctx: Context, v3: dict, seed: int, stats: dict) -> tuple[list[dict], list[dict]]:
+def _build_edge_sets(
+    carriers: list[dict], reserve: list[dict], ctx: Context, v3: dict, seed: int, stats: dict,
+    categories: tuple[str, ...] = V3_CATEGORIES, names: tuple[str, str] = ("edge", "edge_dev"),
+) -> tuple[list[dict], list[dict]]:
     """Uç durum eğitim seti (hatalı + dokunulmaz) ve uç durum doğrulama seti.
 
     Her taşıyıcı en çok bir kez kullanılır. Kategoriler nadirden sığa doğru doldurulur
@@ -714,8 +742,12 @@ def _build_edge_sets(carriers: list[dict], reserve: list[dict], ctx: Context, v3
     Doğrulama seti önce kurulur (kendi tohumuyla, yalnızca yedek taşıyıcılardan). Sonra onunla
     8 kelimelik ortak dizi paylaşan üretim taşıyıcıları atılır: GECTurk'te aynı haberden gelen
     yakın cümleler var, eğitim ve doğrulamaya ayrı ayrı düşebiliyorlar (sızıntı taraması v3).
+
+    v4'te (rapor 08) aynı işlev yalnızca yeni kategorilerle ve başka kimlik önekleriyle çağrılır;
+    v3'ün kategori listesi sabittir (V3_CATEGORIES), yeni bulucu v3 üretimini değiştirmez.
     """
-    categories = list(FINDERS)
+    categories = list(categories)
+    train_name, dev_name = names
     narrow = [c for c in categories if c not in BROAD_CATEGORIES]
     # 1. Doğrulama seti: ayrılmış taşıyıcılardan, kategori başına tek hatalı ve dokunulmaz örnekler.
     rng = random.Random(seed + 1)
@@ -733,7 +765,7 @@ def _build_edge_sets(carriers: list[dict], reserve: list[dict], ctx: Context, v3
             draft = corrupt(carrier["text"], [category], ctx, rng)
             if draft is not None:
                 used_dev.add(carrier["id"])
-                dev.append(_edge_record("edge_dev", len(dev) + 1, carrier, draft, "dev"))
+                dev.append(_edge_record(dev_name, len(dev) + 1, carrier, draft, "dev"))
                 made += 1
         if category in BROAD_CATEGORIES:
             continue
@@ -743,7 +775,7 @@ def _build_edge_sets(carriers: list[dict], reserve: list[dict], ctx: Context, v3
                 break
             if carrier["id"] not in used_dev and category in reserve_features[carrier["id"]]:
                 used_dev.add(carrier["id"])
-                dev.append(_contrast_record("edge_dev", len(dev) + 1, carrier, category, "dev"))
+                dev.append(_contrast_record(dev_name, len(dev) + 1, carrier, category, "dev"))
                 made += 1
 
     dev_runs = run_keys([r["source"] for r in dev] + [r["target"] for r in dev])
@@ -783,7 +815,7 @@ def _build_edge_sets(carriers: list[dict], reserve: list[dict], ctx: Context, v3
             if draft is None:
                 continue
             used.add(carrier["id"])
-            errors.append(_edge_record("edge", len(errors) + 1, carrier, draft, "train"))
+            errors.append(_edge_record(train_name, len(errors) + 1, carrier, draft, "train"))
             made += 1
         if category in BROAD_CATEGORIES:
             shortfall = 0
@@ -802,7 +834,7 @@ def _build_edge_sets(carriers: list[dict], reserve: list[dict], ctx: Context, v3
                 break
             if carrier["id"] not in used and category in feature_map[carrier["id"]]:
                 used.add(carrier["id"])
-                contrast.append(_contrast_record("edge", len(contrast) + 1, carrier, category, "train"))
+                contrast.append(_contrast_record(train_name, len(contrast) + 1, carrier, category, "train"))
                 made += 1
         stats.setdefault("dokunulmaz_kategori", {})[category] = made
     train = errors + contrast
@@ -959,10 +991,180 @@ def leakage_v3(config: dict) -> None:
     _scan(config, LEAKAGE_PAIRS_V3, "leakage_report_v3.json", "v3")
 
 
+def _used_carrier_ids(records: list[dict]) -> set[str]:
+    """Uç durum kayıtlarının taşıyıcı kimlikleri; iki cümlelik taşıyıcı ("a+b") iki kimlik sayılır."""
+    return {part for record in records for part in record["extra"]["carrier"].split("+")}
+
+
+def _has_dada_pair(text: str, is_locative) -> bool:
+    """Cümlede hem ayrı yazılmış bağlaç de/da hem de bulunma ekli bir sözcük var mı (Çanakkale'de de, evde de)?"""
+    tokens = text.split()
+    conj = loc = False
+    for k, token in enumerate(tokens):
+        core = split_token(token)[1]
+        previous = split_token(tokens[k - 1]) if k > 0 else ("", "", ".")
+        # "ya da" ayrı bir kural (GECTurk rule_4); burada bağlaç de/da ile bulunma eki ayrımı aranıyor.
+        if tr_lower(core) in ("de", "da") and not previous[2] and tr_lower(previous[1]) != "ya":
+            conj = True
+        elif len(core) >= 4 and is_locative(core):
+            loc = True
+    return conj and loc
+
+
+def _dada_contrast(carriers: list[dict], used: set[str], n: int, is_locative, name: str, split: str, seed: int) -> list[dict]:
+    """de/da dokunulmaz örnekleri (v4): bağlaç de/da ile bulunma ekinin aynı cümlede doğru yazıldığı taşıyıcılar.
+
+    Neden: D2 doğrulamada doğru yazılmış bulunma ekini ayırıyordu (Çanakkale'de -> Çanakkale de,
+    seferde -> sefer de; rapor 07, bölüm 5). İki biçim aynı cümlede değişmeden durunca model ayrımı görür.
+    """
+    pool = [c for c in carriers if not (set(c["id"].split("+")) & used) and _has_dada_pair(c["text"], is_locative)]
+    random.Random(seed).shuffle(pool)
+    return [_contrast_record(name, k + 1, carrier, "de_da", split) for k, carrier in enumerate(pool[:n])]
+
+
+def sample_v4(config: dict) -> None:
+    """D2-v4 için hedefli veri turu (K32, ön kayıt 2026-12-06; rapor 08). v3 dosyalarına dokunmaz.
+
+    Doğrulamada görülen üç zayıflığa yönelik ek dosyalar yazar (rapor 07):
+    1. Temizlik: D2'nin v3 dosyalarında hedefinde bilinen bir yazım yanlışı kalmış örnekler
+       (farketti, kayıt oldu, üstüste, "Correct:") -> v4_haric.jsonl. Eğitimde bu kimlikler atlanır.
+    2. de/da ek seti: GECTurk'ün v3'te ve uç durum taşıyıcısı olarak kullanılmayan cümlelerinden
+       rule_1, rule_6 ve rule_22 örnekleri -> gecturk_dada_v4.
+    3. Uç durum ek seti: yeni yardımcı fiil kategorisi, ek klavye hataları ve de/da dokunulmaz
+       örnekleri -> edge_train_v4_ek; yeni kategoriler için ayrı doğrulama seti -> edge_dev_v4.
+       Taşıyıcılar v3'te kullanılmayan GECTurk ve GPT GEC hedefleri; ayrım v3'teki kimlik özetiyle aynı.
+    """
+    v3, v4, seed = config["sampling"]["v3"], config["sampling"]["v4"], config["seed"]
+    processed = Path(config["paths"]["processed"])
+    is_word, aux_lemma, is_locative = zemberek_word_checker(), zemberek_aux_lemma(), zemberek_locative_checker()
+    stats: dict = {"seed": seed, "settings": v4}
+    against = TEST_SETS + ("gecturk_dev", "gecturk_test", "gpt_dev", "gpt_dev_clean", "oscar_dev", "oscar_dev_clean")
+
+    def write(name: str, subset: list[dict]) -> None:
+        out = _write_subset(config, name, subset)
+        stats[name] = _describe(subset, config["sampling"]["oscar_max_words"])
+        _summary(name, subset, out)
+
+    def has_error(text: str) -> bool:
+        return bool(target_errors(text, aux_lemma, is_word))
+
+    # 1. Temizlik listesi
+    v3_files = {name: read_jsonl(processed / f"{name}.jsonl") for name in (*v4["clean_sources"], "edge_dev")}
+    excluded = [
+        {"id": r["id"], "file": name, "errors": found}
+        for name in v4["clean_sources"]
+        for r in v3_files[name]
+        if (found := target_errors(r["target"], aux_lemma, is_word))
+    ]
+    write_jsonl(excluded, processed / "v4_haric.jsonl")
+    stats["temizlik"] = {"toplam": len(excluded), **Counter(e["file"] for e in excluded)}
+    print(f"v4_haric: {len(excluded)} örnek hedefinde bilinen yanlış var")
+
+    # v3'te kullanılanlar: GECTurk alt kümesi, uç durum taşıyıcıları, eğitim cümlelerinin anahtarları
+    taken = {r["id"] for r in v3_files["gecturk_train_v3"]}
+    used_carriers = _used_carrier_ids(v3_files["edge_train_v3"] + v3_files["edge_train_v3_organik"] + v3_files["edge_dev"])
+    taken_keys = match_keys([r[f] for n in ("gecturk_train_v3", "gpt_train_v3", "organic_clean_v3") for r in v3_files[n] for f in ("source", "target")])
+    train_runs = run_keys([r[f] for n in ("edge_train_v3", "edge_train_v3_organik", "gpt_train_v3", "organic_clean_v3") for r in v3_files[n] for f in ("source", "target")])
+    cut = v3["edge_reserve_percent"]
+
+    def in_reserve(record_id: str) -> bool:
+        return int(hashlib.sha256(record_id.encode()).hexdigest()[:8], 16) % 100 < cut
+
+    # 2. de/da ek seti (GECTurk havuzu v3'teki süzgeçlerden geçer)
+    info: dict = {}
+    pool = [r for r in read_jsonl(processed / "gecturk_train.jsonl") if not (r["rules"] and r["source"] == r["target"])]
+    pool, _ = dedupe_records(pool)
+    pool = _drop_leaks(pool, config, against, info)
+    free = [r for r in pool if r["id"] not in taken and r["id"] not in used_carriers and not in_reserve(r["id"])]
+    random.Random(seed + 11).shuffle(free)
+    dada: list[dict] = []
+    chosen: set[str] = set()
+    for rule, n in v4["dada_rules"].items():
+        made = 0
+        for record in free:
+            if made >= n:
+                break
+            if record["id"] in chosen or rule not in record["rules"]:
+                continue
+            record = _normalized(record)
+            if has_error(record["target"]):
+                continue
+            dada.append(record)
+            chosen.add(record["id"])
+            made += 1
+        info[rule] = made
+    stats["dada"] = info
+
+    # 3. Uç durum taşıyıcıları: v3'te kullanılmayan GECTurk hedefleri (haber) ve GPT GEC hedefleri (organik)
+    info = {}
+    proper_stems = collect_proper_stems([r["target"] for r in pool])
+    carriers, seen, suspect = [], set(), 0
+    for record in pool:
+        if record["id"] in taken or record["id"] in used_carriers or record["id"] in chosen:
+            continue
+        text = squeeze_spaces(tdk_normalize(record["target"])[0])
+        key = normalize_for_match(text)
+        if key in seen or key in taken_keys or not is_good_clean(text, is_word):
+            continue
+        if missing_apostrophe(text, proper_stems) or has_error(text):
+            suspect += 1
+            continue
+        seen.add(key)
+        carriers.append({"id": record["id"], "text": text, "domain": "haber"})
+    info["haber_taşıyıcı"], info["haber_şüpheli"] = len(carriers), suspect
+    used_gpt = {r["id"] for r in v3_files["gpt_train_v3"]} | {r["id"].removesuffix("-c") for r in v3_files["organic_clean_v3"]} | used_carriers
+    organic = _organic_carriers(config, against, used_gpt, taken_keys | seen, is_word, proper_stems, v4["edge_organic_carriers"], seed + 12, info)
+    organic = [c for c in organic if not has_error(c["text"])]
+    info["organik_temiz"] = len(organic)
+    carriers += organic
+    # Eski doğrulama setiyle (edge_dev) ortak dizi paylaşan taşıyıcı kullanılmaz.
+    carriers, near = split_by_shared_run(carriers, run_keys([r[f] for r in v3_files["edge_dev"] for f in ("source", "target")]), fields=("text",))
+    info["edge_dev_ile_ortak_dizi"] = len(near)
+    reserve = [c for c in carriers if in_reserve(c["id"])]
+    generation = [c for c in carriers if not in_reserve(c["id"])]
+    # Yeni doğrulama seti D2-v4'ün v3'ten gelen eğitim dosyalarıyla da ortak dizi paylaşmamalı.
+    reserve, near = split_by_shared_run(reserve, train_runs, fields=("text",))
+    info["yedek_eğitimle_ortak_dizi"] = len(near)
+    generation = _pair_carriers(generation, v3["edge_pair_ratio"], seed + 13, v3["edge_pair_max_words"], info, "üretim")
+    reserve = _pair_carriers(reserve, v3["edge_pair_ratio"], seed + 14, v3["edge_pair_max_words"], info, "yedek")
+    info["üretim"], info["yedek"] = len(generation), len(reserve)
+
+    ctx = Context(is_word=is_word, proper_stems=proper_stems, is_predicate=zemberek_predicate_checker(), aux_lemma=aux_lemma)
+    settings = {**v3, **{k: v4[k] for k in ("edge_quotas", "edge_contrast_n", "edge_dev_errors_per_category", "edge_dev_contrast_per_category")}}
+    edge_train, edge_dev_v4 = _build_edge_sets(
+        generation, reserve, ctx, settings, seed + 10, info, categories=tuple(v4["edge_quotas"]), names=("edge_v4", "edge_dev_v4")
+    )
+    # de/da dokunulmaz: önce doğrulama (yedekten), sonra eğitim (doğrulamayla ortak dizisi olmayan üretim taşıyıcılarından)
+    edge_dev_v4 += _dada_contrast(reserve, _used_carrier_ids(edge_dev_v4), v4["dada_dev_contrast_n"], is_locative, "edge_dev_v4_dada", "dev", seed + 16)
+    dev_runs = run_keys([r[f] for r in v3_files["edge_dev"] + edge_dev_v4 for f in ("source", "target")])
+    generation, _ = split_by_shared_run(generation, dev_runs, fields=("text",))
+    edge_train += _dada_contrast(generation, _used_carrier_ids(edge_train), v4["dada_contrast_n"], is_locative, "edge_v4_dada", "train", seed + 17)
+    random.Random(seed + 18).shuffle(edge_train)
+    info["gürültü"] = dict(_add_noise(edge_train, v3["edge_noise_ratio"], seed + 15))
+    edge_train, near = split_by_shared_run(edge_train, dev_runs)
+    info["doğrulamayla_ortak_dizi_hatadan_sonra"] = len(near)
+    dada, near = split_by_shared_run(dada, dev_runs)
+    stats["dada"]["doğrulamayla_ortak_dizi"] = len(near)
+    info["alan_eğitim"] = dict(Counter(r["extra"]["domain"] for r in edge_train))
+    stats["edge"] = info
+
+    write("gecturk_dada_v4", dada)
+    write("edge_train_v4_ek", edge_train)
+    write("edge_dev_v4", edge_dev_v4)
+    path = processed / "splits" / "v4_sample_stats.json"
+    path.write_text(json.dumps(stats, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print(json.dumps({k: v for k, v in stats.items() if k != "settings"}, ensure_ascii=False, indent=2))
+
+
+def leakage_v4(config: dict) -> None:
+    """v4 ek dosyalarını bağımsız olarak yeniden tarar."""
+    _scan(config, LEAKAGE_PAIRS_V4, "leakage_report_v4.json", "v4")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", default="configs/base.yaml")
-    parser.add_argument("--step", choices=["download", "convert", "leakage", "sample", "sample_v2", "leakage_v2", "sample_v3", "edge_v3", "leakage_v3", "all"], default="all")
+    parser.add_argument("--step", choices=["download", "convert", "leakage", "sample", "sample_v2", "leakage_v2", "sample_v3", "edge_v3", "leakage_v3", "sample_v4", "leakage_v4", "all"], default="all")
     parser.add_argument("--refresh-pools", action="store_true", help="OSCAR havuzlarını diskten okumak yerine veriyi yeniden oku")
     args = parser.parse_args()
     config = load_config(args.config)
@@ -986,6 +1188,10 @@ def main() -> None:
         sample_v3(config, edge_only=True)
     if args.step in ("leakage_v3", "all"):
         leakage_v3(config)
+    if args.step == "sample_v4":
+        sample_v4(config)
+    if args.step == "leakage_v4":
+        leakage_v4(config)
     if args.step == "all":
         print("Henüz yazılmamış adımlar atlandı: " + ", ".join(NOT_WRITTEN))
 

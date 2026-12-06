@@ -313,3 +313,55 @@ def test_missing_apostrophe_flags_proper_names_without_apostrophe():
     assert not missing_apostrophe("Dün Ankara'da kar vardı.", stems)
     assert not missing_apostrophe("Ankaralı Türkler geldi.", stems)  # yapım ve çokluk eki
     assert not missing_apostrophe("Ankarada kar vardı.", stems)  # cümle başı bakılmaz
+
+
+# --- v4: etmek ve olmak birleşikleri, hedef temizliği (rapor 08) ----------------------------------
+
+# Testte Zemberek yerine küçük bir sözlük: bu biçimler etmek ya da olmak yardımcı fiilinin çekimi.
+_AUX = {"etti": "etmek", "eder": "etmek", "etmedim": "etmek", "edildi": "etmek", "olan": "olmak", "oldu": "olmak", "olmuş": "olmak", "oluş": "olmak"}
+AUX_CTX = Context(is_word=lambda w: w in {"afet"}, proper_stems=frozenset(), aux_lemma=_AUX.get)
+
+
+def test_yardimci_fiil_joins_separate_compounds():
+    assert all_outputs("Durumu hemen fark etti.", "yardimci_fiil", ctx=AUX_CTX) == {"Durumu hemen farketti."}
+    assert all_outputs("Var olan sorunlar büyüdü.", "yardimci_fiil", ctx=AUX_CTX) == {"Varolan sorunlar büyüdü."}
+    # Yardımcı fiil değilse ya da adın alamayacağı yardımcı fiilse aday yok.
+    assert one("Bu konuda fark büyük.", "yardimci_fiil", ctx=AUX_CTX) is None
+    assert one("Bunu hak oldu sandı.", "yardimci_fiil", ctx=AUX_CTX) is None
+    # Yardımcı fiilden türemiş ad (varoluş bitişik yazılır) yanlış üretmez.
+    assert one("Bu var oluş meselesi.", "yardimci_fiil", ctx=AUX_CTX) is None
+
+
+def test_yardimci_fiil_breaks_sound_change_compounds():
+    assert all_outputs("Anahtarını kaybetti.", "yardimci_fiil", ctx=AUX_CTX) == {"Anahtarını kayıp etti."}
+    assert all_outputs("Dosya kaydedildi.", "yardimci_fiil", ctx=AUX_CTX) == {"Dosya kayıt edildi."}
+    assert all_outputs("Soğuğu hissetti.", "yardimci_fiil", ctx=AUX_CTX) == {"Soğuğu hisetti."}
+    assert all_outputs("Kaybolmuş bir şehir.", "yardimci_fiil", ctx=AUX_CTX) == {"Kayıp olmuş bir şehir."}
+    # Gövde aynı harflerle başlasa da yardımcı fiil yoksa dokunulmaz (emri, kahraman).
+    assert one("Kahraman emri verdi.", "yardimci_fiil", ctx=AUX_CTX) is None
+
+
+def test_yardimci_fiil_is_not_in_v3_categories():
+    from trgec.edgecases import FINDERS, V3_CATEGORIES
+
+    # v3 karışımı bu listeyle üretildi; yeni kategori v3'ün yeniden üretimini değiştirmemeli.
+    assert len(V3_CATEGORIES) == 17 and "yardimci_fiil" not in V3_CATEGORIES
+    assert set(V3_CATEGORIES) < set(FINDERS)
+    assert "yardimci_fiil" not in features("Durumu hemen fark etti.", AUX_CTX)
+
+
+def test_target_errors():
+    from trgec.edgecases import target_errors
+
+    def errors(text):
+        return target_errors(text, _AUX.get, AUX_CTX.is_word)
+
+    assert errors("Durumu hemen farketti.") == ["farketti"]
+    assert errors("Anahtarını kayıp etti.") == ["kayıp etti"]
+    assert errors("Kitaplar üstüste yığıldı.") == ["üstüste"]
+    assert errors("Correct: Bu cümle doğru.") == ["artık"]
+    # Doğru yazımlar ve gerçek kelimeler yanlış sayılmaz.
+    assert errors("Durumu hemen fark etti ve kaybetti.") == []
+    assert errors("Bu bir varoluş meselesi.") == []
+    assert errors("Bölgede büyük bir afet yaşandı.") == []
+    assert errors("Bugün #üstüste paylaştı.") == []

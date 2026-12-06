@@ -16,6 +16,9 @@ scripts/evaluate.py ile skorlanır (ERRANT-TR yerelde kurulu).
     --modes label correct   tahmin iki talimatla da alınır ("düzelt ve etiketle" ile "yalnızca düzelt")
     --zero-shot             eğitim yapılmaz; temel modelin eğitimsiz halinden tahmin alınır (K21 c)
     --append                var olan özet dosyasına eklenir (aynı oturumda birden çok çağrı)
+    --adapter-from DIR      eğitim yapılmaz; DIR/<koşu adı> altındaki hazır adaptörle tahmin alınır
+                            (K32: D1 ve D2'nin doğrulama tahminleri yeni üretim sınırıyla yenilenir)
+    --run-suffix EK         tahmin koşusunun adına eklenir; eski tahminlerin üstüne yazılmaz (ör. __n512)
 Özet dosyasında her tahmin koşusu (model x talimat) ayrı bir kayıttır.
 
 Çıktı:  outputs/pilot_summary.json   her adayın durumu, süreleri, tepe belleği
@@ -127,6 +130,8 @@ def main() -> None:
     parser.add_argument("--append", action="store_true", help="var olan pilot_summary.json dosyasına ekle (aynı adlı koşu yenisiyle değişir)")
     parser.add_argument("--smoke-test", action="store_true", help="yerel deneme: eğitim duman testi, her setten 4 cümle")
     parser.add_argument("--clean-cache", action="store_true", help="her adaydan sonra indirilen ağırlıkları sil (Kaggle'da disk için)")
+    parser.add_argument("--adapter-from", help="eğitim yapma; adaptörü <klasör>/<koşu adı> altından al")
+    parser.add_argument("--run-suffix", default="", help="tahmin koşusu adına eklenecek ek (ör. __n512)")
     args = parser.parse_args()
 
     config = load_config(args.config)
@@ -156,6 +161,21 @@ def main() -> None:
             log_path = outputs / "logs" / f"{base_run}.log"
             model_args = ["--model", model_id]
             can_predict = True
+        elif args.adapter_from:
+            # Hazır adaptör: eğitim yok. Adaptörün kendi eğitim ölçümleri özet dosyasına taşınır.
+            base_run = adapter_run_name(config["run_name"], model_id, args.smoke_test)
+            log_path = outputs / "logs" / f"{base_run}{args.run_suffix}.log"
+            adapter_dir = Path(args.adapter_from) / base_run
+            if not (adapter_dir / "adapter_config.json").exists():
+                raise SystemExit(f"Adaptör bulunamadı: {adapter_dir}")
+            model_args = ["--adapter", str(adapter_dir)]
+            shared.update(adapter_run=base_run, train_ok=True, adapter_reused=str(adapter_dir), train_seconds=0.0)
+            meta_path = adapter_dir / "run_meta.json"
+            if meta_path.exists():
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                for key in ("steps", "seconds_per_step", "peak_gpu_memory_gb", "loss_first", "loss_last", "batch_size", "grad_accum"):
+                    shared[key] = meta.get(key)
+            can_predict = True
         else:
             base_run = adapter_run_name(config["run_name"], model_id, args.smoke_test)
             log_path = outputs / "logs" / f"{base_run}.log"
@@ -177,7 +197,7 @@ def main() -> None:
 
         # Eğitim başarısızsa tek kayıt yazılır; değilse her talimat için ayrı tahmin koşusu.
         for mode in args.modes if can_predict else args.modes[:1]:
-            entry = {**shared, "run": prediction_run_name(base_run, mode), "mode": mode, "predict": {}}
+            entry = {**shared, "run": prediction_run_name(base_run, mode) + args.run_suffix, "mode": mode, "predict": {}}
             for name in eval_sets if can_predict else []:
                 command = [sys.executable, "scripts/predict.py", "--config", args.config, "--testset", name, "--mode", mode, "--run-name", entry["run"], *model_args]
                 if args.smoke_test:

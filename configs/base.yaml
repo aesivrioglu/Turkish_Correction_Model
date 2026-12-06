@@ -78,6 +78,21 @@ sampling:
       cumle_siniri: 700             # yeni: koymuşlar fiyat -> koymuşlar. Fiyat
       bosluk: 600                   # yeni: merasimsalonu, a meliyat
       bitisik_ayri: 700
+  v4:                               # K32 (2026-12-06, ön kayıt; rapor 08): yalnızca D2-v4 için ek dosyalar; v3 dosyaları değişmez
+    clean_sources: [gecturk_train_v3, edge_train_v3, edge_train_v3_organik, gpt_train_v3, organic_clean_v3]
+    dada_rules:                     # GECTurk'ün v3'te kullanılmayan cümlelerinden de/da ek seti (D2, D1'in gerisindeydi; rapor 07, 4)
+      rule_1: 2000                  # bağlaç de/da bitişik: kavanozuda -> kavanozu da
+      rule_6: 2000                  # bulunma eki ayrı: bağlam da -> bağlamda
+      rule_22: 400                  # birçok, hiçbir, herhangi
+    edge_organic_carriers: 15000    # v3'te kullanılmayan GPT GEC hedeflerinden
+    edge_quotas:
+      yardimci_fiil: 800            # yeni: fark etti -> farketti, kaybetti -> kayıp etti (GECTurk rule_17/18 tükendi)
+      klavye: 1000                  # ek: v3'teki 700'e ek (edge_dev'de en zayıf kategori, F0.5 73,9)
+    edge_contrast_n: 400            # yardımcı fiil dokunulmaz: doğru ayrı ve doğru bitişik biçimler
+    dada_contrast_n: 600            # de/da dokunulmaz: aynı cümlede bağlaç de/da ve bulunma eki (Çanakkale'de, seferde)
+    edge_dev_errors_per_category: 60
+    edge_dev_contrast_per_category: 30
+    dada_dev_contrast_n: 30
 
 model:
   candidates:                       # K7 (2026-11-23 notu): sekiz aday; kimlik, parametre ve lisans doğrulandı (rapor 03a, bölüm 9)
