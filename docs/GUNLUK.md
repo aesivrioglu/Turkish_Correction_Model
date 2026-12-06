@@ -13,6 +13,33 @@ Kayıt biçimi:
 - Sıradaki adım:
 ```
 
+## 2026-12-04 (gece), görev 04 (D1 ve D2 ana eğitimleri, rapor 07)
+
+- Yapılan:
+  - Kullanıcı onayıyla commit `8e59cf0` ve push yapıldı.
+  - D2 ve D1, Kaggle çekirdeğinin 10. sürümünde aynı oturumda eğitildi. Eğitim 204 + 112 dk sürdü, tahmin 2 × 20 dk.
+  - Çıktılar ve adaptörler `outputs/kaggle/ana_egitim/` altına indirildi.
+  - Doğrulama setlerinde skorlandı. D2–D1 farkı eşleştirilmiş bootstrap ile ölçüldü. GECTurk kuralları, uç durum kategorileri ve dokunulmaz bozmalar incelendi. Rapor 07.
+- Ölçülen (F0.5, pilot7 → D1 / D2):
+  - `gecturk_dev_2k` 84,2 → 91,6 / 91,3.
+  - `gpt_dev` 86,9 → 83,8 / 88,5.
+  - `oscar_dev` 64,2 → 65,9 / 66,2.
+  - `edge_dev` 82,3 → 86,6 / 89,0.
+  - D2 − D1: `gpt_dev` +4,7 (+3,3 / +6,2), `edge_dev` +2,4 (+0,2 / +4,7). GECTurk ve OSCAR'da fark anlamlı değil.
+  - Hatasız cümlede değişiklik (D1 / D2): `gecturk_dev_2k` %4,4 / %4,1; `gpt_dev_clean` %10,4 / %5,2.
+  - Cümle sınırı 26,6 → 76,1; gereksiz kesme 64,0 → 92,5 (pilot7 → D2).
+- Karar ya da değişiklik:
+  - Kullanıcı kararıyla üretim sınırı 256'dan 512'ye çıktı (K20, 2026-12-04 gece notu; `configs/base.yaml`). Karar test setleri açılmadan verildi.
+  - Batch bellek yüzünden 2×8'e düştü; etkin batch 16 olduğu için ayar değişmiş sayılmaz.
+- Sorun ya da açık soru:
+  - D2 de/da kurallarında D1'in gerisinde (`rule_1` 18'e 4 cümle). Bitişik bağlacı bulunma ekine çeviriyor: `kavanozuda → kavanozda`.
+  - Gürültülü OSCAR'da tekrar döngüsü var (D2'de 1 cümle). Emniyet kemeri bu durum için.
+- Sıradaki adım:
+  - Emniyet kemeri eşiğini doğrulama setlerinde seç (yerelde, CPU).
+  - Doğrulama tahminlerini 512 sınırıyla ve iki geçişli çıkarımla yeniden üret (Kaggle).
+  - Kullanıcı `okuma_edge_dev.csv`'yi okur.
+  - Ardından test setlerinde tek seferlik değerlendirme.
+
 ## 2026-12-04 (akşam), görev 03b (pilot7 ve Kapı B)
 
 - Yapılan:

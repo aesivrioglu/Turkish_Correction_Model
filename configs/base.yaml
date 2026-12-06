@@ -122,7 +122,7 @@ training:
   fp16: true                        # T4 bf16 desteklemez; pilotta NaN kayıp izlenir
 
 inference:
-  max_new_tokens: 256               # üst sınır; açgözlü kod çözme
+  max_new_tokens: 512               # üst sınır; açgözlü kod çözme. 2026-12-04: 256 → 512, max_len ile aynı (K20 notu, rapor 07 bölüm 6)
   max_new_tokens_per_source_token: 2.0   # asıl sınır cümleye göre: 2 x kaynak token + 64 (rapor 03, bölüm 12)
   max_new_tokens_margin: 64
   batch_size: 16

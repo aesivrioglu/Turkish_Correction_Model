@@ -204,6 +204,11 @@ Veri, pilot7 bir gerilemeyi göstermezse donar; Kapı B o zaman kapanır.
 
 **Kapı B kapandı (2026-12-04, pilot7 sonrası):** pilot7 hiçbir doğrulama setinde gerileme göstermedi. `gecturk_dev_2k` 84,2 (pilot6: 84,3), `gpt_dev` 86,9 (85,2), `oscar_dev` 64,2 (62,2); ayrıntı rapor 06, bölüm 5. Yukarıdaki model, veri, `max_len`, epoch ve keşif listesi bundan sonra değişmez.
 
+**2026-12-04 gece notu (kullanıcı kararı, test setleri açılmadan önce):** Çıkarımdaki üretim sınırı (`inference.max_new_tokens`) 256'dan 512'ye çıktı. Asıl sınır yine cümle başına `2 × kaynak token + 64`; 512 yalnızca tavan.
+- **Neden:** D1 ve D2'nin doğrulama tahminlerinde iki cümlelik uzun bir girdinin (`edge_dev-00030`) çıktısı 256 tokenda kesildi (rapor 07, bölüm 6). Eğitimde `max_len` 512 olduğu için tavan da 512 olmalı.
+- **Kapsam dışı:** Kapı A'da yeniden üretilen mT5 temel modelinin ayarı (`baselines.oscar_mt5.max_new_tokens`) değişmedi.
+- **Bedel:** Doğrulama tahminleri bir sonraki Kaggle koşusunda bu ayarla yeniden üretilir. Etkilenen yalnızca sınıra takılan cümlelerdir: D1'de 3, D2'de 2.
+
 ### K21. B planı: eğitimsiz değerlendirme çalışması
 
 - **Karar:** Üçüncü haftanın sonunda şunlardan biri geçerliyse proje eğitimsiz bir değerlendirme çalışmasına çevrilir: (a) D2 eğitimi tek oturuma sığmıyor ve veri küçültülünce doğrulama skoru çöküyor, (b) fp16 kararsızlığı iki adayda da çözülemiyor, (c) mini eğitimli model doğrulama setinde eğitimsiz halinden iyi değil.
