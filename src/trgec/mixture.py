@@ -53,3 +53,28 @@ def load_training_records(config: dict[str, Any]) -> list[dict[str, Any]]:
         records = [record for record in records if record["id"] not in excluded]
     random.Random(config["seed"]).shuffle(records)
     return records
+
+
+# Kilitli test setleri (K16): yalnızca nihai değerlendirmede açılır; eğitimin hiçbir adımı okuyamaz.
+TEST_SETS = ("movie_reviews", "oscar_test", "tweets", "gecturk_test")
+
+
+def load_validation_loss_records(config: dict[str, Any], per_set: int | None = None) -> list[dict[str, Any]]:
+    """Eğitim sırasında validation loss hesaplanacak sabit örnek (K34).
+
+    training.eval_loss.sets listesindeki her doğrulama setinden per_set kayıt seçilir
+    (set daha küçükse tamamı). Seçim, set adına ve eval_loss.seed'e bağlı bir tohumla
+    yapılır; koşunun kendi seed'inden bağımsızdır. Böylece aynı ayarın seed tekrarı ve
+    öbür koşular aynı örneklerde ölçülür, eğriler birbiriyle karşılaştırılabilir.
+    Test setleri reddedilir.
+    """
+    spec = config["training"]["eval_loss"]
+    per_set = per_set or spec["per_set"]
+    processed = Path(config["paths"]["processed"])
+    records: list[dict[str, Any]] = []
+    for name in spec["sets"]:
+        if name in TEST_SETS:
+            raise ValueError(f"{name} kilitli bir test seti; validation loss yalnızca doğrulama setlerinde hesaplanır (K16)")
+        source = read_jsonl(processed / f"{name}.jsonl")
+        records += source if len(source) <= per_set else random.Random(f"{spec.get('seed', 42)}:{name}").sample(source, per_set)
+    return records

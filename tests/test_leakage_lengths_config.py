@@ -66,7 +66,9 @@ def test_adapter_run_name():
     from trgec.config import adapter_run_name
 
     assert adapter_run_name("pilot", "vngrs/Kumru-2B") == "pilot__Kumru-2B"
-    assert adapter_run_name("pilot", "ufakai/ufakzeka-1", smoke=True) == "smoke__ufakzeka-1"
+    assert adapter_run_name("pilot", "ufakai/ufakzeka-1", smoke=True) == "smoke_pilot__ufakzeka-1"
+    # Yan yana çalışan iki duman testi aynı klasöre yazmaz (scripts/run_parallel.py).
+    assert adapter_run_name("k34_lr1e-4", "ufakai/ufakzeka-1", smoke=True) != adapter_run_name("k34_lr4e-4", "ufakai/ufakzeka-1", smoke=True)
 
 
 def test_prediction_run_names_keep_modes_and_zero_shot_apart():

@@ -1,0 +1,6 @@
+# K34 aşama 1: NevAI-v1 ile aynı veri ve ayarlar; tek fark learning rate 4e-4 (NevAI-v1'de 2e-4).
+# Tam veri (73.863 örnek), 1 epoch, seed 42. Yalnızca doğrulama setleri.
+inherits: k34.yaml
+run_name: k34_lr4e-4
+training:
+  learning_rate: 0.0004

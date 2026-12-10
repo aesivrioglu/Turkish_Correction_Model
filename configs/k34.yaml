@@ -1,0 +1,11 @@
+# K34 (ön kayıt 2026-12-11): hyperparameter ızgarasının ortak tabanı. NevAI-v1 (D2-v4) ile aynı veri ve
+# ayarlar; tek ek, eğitim sırasında validation loss kaydı. Kendi başına çalıştırılmaz: learning rate 2e-4 ve
+# 1 epoch hücresi NevAI-v1'dir. Aşama 1: k34_lr1e-4.yaml ve k34_lr4e-4.yaml. Aşama 2'nin dosyaları aşama 1'in
+# sonucuna göre K34'teki kuralla yazılır.
+inherits: d2_v4.yaml
+run_name: k34_taban
+training:
+  batch_size: 2                     # D2-v4'te 16, 8 ve 4 bellek yüzünden düşmüş, eğitim 2 x 8 ile yapılmıştı; doğrudan aynısı (etkin 16)
+  grad_accum: 8
+  eval_loss:
+    sets: [gecturk_dev_2k, gpt_dev, oscar_dev, edge_dev, edge_dev_v4]   # K34'ün beş seti; 200'er örnek (base.yaml)

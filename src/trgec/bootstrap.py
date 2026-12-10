@@ -82,3 +82,44 @@ def paired_bootstrap(
         "high": _percentile(diffs, 1 - alpha / 2),
         "p_a_not_better": sum(1 for d in diffs if d <= 0) / n_boot,
     }
+
+
+def paired_bootstrap_mean(
+    pairs: Sequence[tuple[Counts, Counts]],
+    n_boot: int = 1000,
+    beta: float = 0.5,
+    alpha: float = 0.05,
+    seed: int = 42,
+) -> dict[str, float]:
+    """Birden çok setin ortalama F-beta farkı (A - B) için eşleştirilmiş bootstrap (K34).
+
+    Her yinelemede her set kendi içinde yeniden örneklenir; aynı cümleler iki sistem için
+    birlikte seçilir. Setlerin farkları eşit ağırlıkla ortalanır: seçim kuralı da "üç setin
+    ortalama F0.5'i" diyor, büyük set küçükleri ezmesin diye. Tek setle çağrılırsa
+    paired_bootstrap ile aynı sonucu verir.
+    """
+    if not pairs:
+        raise ValueError("En az bir set gerekli")
+    for counts_a, counts_b in pairs:
+        if len(counts_a) != len(counts_b):
+            raise ValueError("İki sistem aynı cümle kümesinde ölçülmeli")
+    rng = random.Random(seed)
+    means = []
+    for _ in range(n_boot):
+        total = 0.0
+        for counts_a, counts_b in pairs:
+            n = len(counts_a)
+            idx = [rng.randrange(n) for _ in range(n)]
+            total += _f_score(counts_a, idx, beta) - _f_score(counts_b, idx, beta)
+        means.append(total / len(pairs))
+    means.sort()
+    score_a = sum(_f_score(a, range(len(a)), beta) for a, _ in pairs) / len(pairs)
+    score_b = sum(_f_score(b, range(len(b)), beta) for _, b in pairs) / len(pairs)
+    return {
+        "score_a": score_a,
+        "score_b": score_b,
+        "diff": score_a - score_b,
+        "low": _percentile(means, alpha / 2),
+        "high": _percentile(means, 1 - alpha / 2),
+        "p_a_not_better": sum(1 for d in means if d <= 0) / n_boot,
+    }

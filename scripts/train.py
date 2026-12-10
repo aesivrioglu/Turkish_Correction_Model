@@ -8,7 +8,10 @@ Ne yapar:
        token tavanını aşan örnekleri eler (kırpmaz, K11).
     3. Modeli 4-bit yükler (QLoRA) ve LoRA adaptörlerini ekler: ana ağırlıklar
        donuktur, yalnızca küçük adaptör matrisleri öğrenir.
-    4. Eğitir; kayıp yalnızca cevap tokenlarında hesaplanır.
+    4. Eğitir; kayıp yalnızca cevap tokenlarında hesaplanır. training.eval_loss.sets
+       doluysa (K34) aynı kayıp, doğrulama setlerinden seçilmiş sabit bir örnekte de
+       eğitimden önce ve belirli adımlarda hesaplanır (validation loss). Bu yalnızca
+       izlemedir: eğitim loss'u düşerken validation loss yükselirse model ezberliyordur.
     5. Adaptörü ve koşunun özetini outputs/adapters/<calisma>/ altına yazar.
 
 Bayraklar:
@@ -38,12 +41,14 @@ from trgec.config import adapter_run_name, load_config
 from trgec.convert import write_jsonl
 from trgec.examples import IGNORE_INDEX, drop_over_length, encode, pad_batch, record_mode, render, stop_text, training_messages, use_plain_prompt
 from trgec.formats import MODE_LABEL
-from trgec.mixture import load_training_records
+from trgec.mixture import load_training_records, load_validation_loss_records
 from trgec.modeling import restore_tied_output_layer
 
 SMOKE_EXAMPLES = 8
 SMOKE_STEPS = 2
 SMOKE_BATCH = 4
+SMOKE_EVAL_PER_SET = 2  # duman testinde validation loss her setten 2 örnekle hesaplanır
+SMOKE_EVAL_STEPS = 2  # --smoke-steps 3 ile son adımdaki ölçüm de denenir (3, 2'ye bölünmez)
 
 
 def build_features(tokenizer: Any, records: list[dict], max_len: int, label_ratio: float = 1.0) -> tuple[list[dict], dict[str, Any]]:
@@ -119,13 +124,17 @@ def count_parameters(model) -> tuple[int, int]:
 
 
 def make_monitor():
-    """Kaybı ve hızı izleyen geri çağırma: kayıp NaN ya da sonsuz olursa eğitimi durdurur."""
+    """Kaybı ve hızı izleyen geri çağırma: kayıp NaN ya da sonsuz olursa eğitimi durdurur.
+
+    Validation loss kayıtları ayrı tutulur (eval_losses); onlar eğitimi durdurmaz.
+    """
     import torch
     from transformers import TrainerCallback
 
     class Monitor(TrainerCallback):
         def __init__(self) -> None:
             self.losses: list[tuple[int, float]] = []
+            self.eval_losses: list[tuple[int, float]] = []
             self.bad_loss_at: int | None = None
             self.started: float | None = None
             self.seconds = 0.0
@@ -136,7 +145,13 @@ def make_monitor():
                 torch.cuda.reset_peak_memory_stats()
 
         def on_log(self, args, state, control, logs=None, **kwargs):
-            loss = (logs or {}).get("loss")
+            logs = logs or {}
+            if "eval_loss" in logs:
+                value = float(logs["eval_loss"])
+                self.eval_losses.append((state.global_step, value))
+                print(f"  adım {state.global_step}/{state.max_steps} | validation loss {value:.4f}", flush=True)
+                return
+            loss = logs.get("loss")
             if loss is None:
                 return
             self.losses.append((state.global_step, float(loss)))
@@ -190,7 +205,8 @@ def main() -> None:
     if smoke:
         records = records[:SMOKE_EXAMPLES]
         write_jsonl(records, out_dir / "smoke_records.jsonl")  # predict.py bu örneklerle denenebilsin
-    features, data_stats = build_features(tokenizer, records, max_len, config["mix"].get("gecturk_label_ratio", 1.0))
+    label_ratio = config["mix"].get("gecturk_label_ratio", 1.0)
+    features, data_stats = build_features(tokenizer, records, max_len, label_ratio)
     pad_token_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
     stop = stop_text(tokenizer)
     print(f"{run_name}: {data_stats['kept']} örnek ({data_stats['dropped_over_max_len']} tanesi {max_len} tokenı aştığı için elendi)")
@@ -198,6 +214,16 @@ def main() -> None:
     first = features[0]
     print("  ilk örnekte kaybın hesaplandığı kısım:")
     print("    " + repr(tokenizer.decode([label for label in first["labels"] if label != IGNORE_INDEX])))
+
+    # Validation loss (K34): eğitimle aynı biçim ve aynı kayıp; yalnızca doğrulama setleri.
+    eval_spec = training.get("eval_loss") or {}
+    eval_features: list[dict] = []
+    eval_steps = SMOKE_EVAL_STEPS if smoke else eval_spec.get("steps")
+    if eval_spec.get("sets"):
+        eval_records = load_validation_loss_records(config, SMOKE_EVAL_PER_SET if smoke else None)
+        eval_features, eval_stats = build_features(tokenizer, eval_records, max_len, label_ratio)
+        eval_features.sort(key=lambda feature: feature["length"])  # benzer uzunluklar aynı grupta: daha az dolgu
+        print(f"  validation loss: {eval_stats['kept']} örnek ({', '.join(eval_spec['sets'])}); eğitimden önce ve {eval_steps} adımda bir")
 
     # 3. Model
     model = load_model(model_id, training, smoke)
@@ -232,16 +258,23 @@ def main() -> None:
         seed=config["seed"],
         use_cpu=smoke,
         dataloader_pin_memory=not smoke,
+        eval_strategy="steps" if eval_features else "no",
+        eval_steps=eval_steps if eval_features else None,
+        eval_on_start=bool(eval_features),  # bellek yetmeyecekse ilk dakikada belli olur; eğrinin başlangıç noktası
+        per_device_eval_batch_size=batch_size * 2,  # gradyan yok, bellek daha az
+        prediction_loss_only=True,  # yalnızca kayıp; çıktı olasılıkları biriktirilmez (sözlük 152 bin: bellek taşar)
+        label_names=["labels"],  # PEFT modeli asıl modelin argümanlarını gizler; verilmezse validation loss hiç hesaplanmaz
     )
     monitor = make_monitor()
     trainer = Trainer(
         model=model,
         args=arguments,
         train_dataset=Dataset.from_list(features),
+        eval_dataset=Dataset.from_list(eval_features) if eval_features else None,
         data_collator=lambda batch: {key: torch.tensor(value) for key, value in pad_batch(batch, pad_token_id).items()},
         callbacks=[monitor],
     )
-    trainer.train(resume_from_checkpoint=args.resume or None)
+    trainer.train(resume_from_checkpoint=args.resume or None)  # validation loss son adımda da ölçülür (transformers kendisi yapar)
 
     # 5. Kayıt
     steps = trainer.state.global_step
@@ -260,6 +293,8 @@ def main() -> None:
         "batch_size": batch_size,
         "grad_accum": arguments.gradient_accumulation_steps,
         "learning_rate": training["learning_rate"],
+        "epochs": training["epochs"],
+        "seed": config["seed"],
         "lora": {key: training[key] for key in ("lora_r", "lora_alpha", "lora_dropout", "lora_target_modules")},
         "load_in_4bit": bool(training["load_in_4bit"]) and not smoke,
         "fp16": arguments.fp16,
@@ -270,6 +305,8 @@ def main() -> None:
         "loss_first": round(monitor.losses[0][1], 4) if monitor.losses else None,
         "loss_last": round(monitor.losses[-1][1], 4) if monitor.losses else None,
         "losses": monitor.losses,
+        "eval_loss": {"sets": eval_spec["sets"], "examples": len(eval_features), "steps": eval_steps} if eval_features else None,
+        "eval_losses": monitor.eval_losses,
         "nan_loss_at_step": monitor.bad_loss_at,
         "torch": torch.__version__,
     }
@@ -279,6 +316,8 @@ def main() -> None:
         raise SystemExit(f"Kayıp {monitor.bad_loss_at}. adımda NaN ya da sonsuz oldu; eğitim durduruldu. Özet: {out_dir / 'run_meta.json'}")
     print(f"\nbitti: {steps} adım, {monitor.seconds:.0f} sn ({meta['seconds_per_step']} sn/adım) | tepe GPU belleği: {peak_gb} GB")
     print(f"  kayıp: ilk {meta['loss_first']}, son {meta['loss_last']}")
+    if monitor.eval_losses:
+        print(f"  validation loss: ilk {monitor.eval_losses[0][1]:.4f}, son {monitor.eval_losses[-1][1]:.4f} ({len(monitor.eval_losses)} ölçüm)")
     print(f"  adaptör: {out_dir}")
     if args.push_to_hub and not smoke:
         model.push_to_hub(args.push_to_hub, private=True)

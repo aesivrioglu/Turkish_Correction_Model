@@ -40,6 +40,16 @@ Kod yerelde Claude Code ile yazılır ve test edilir. Kaggle yalnızca GPU gerek
 6. Not defterindeki `GITHUB_USER` (`aesivrioglu`) ve `REPO` (`Turkish_Correction_Model`) değerlerinin GitHub'daki depoyla aynı olduğunu kontrol et.
 7. **Veri seti (2026-11-24):** `data/processed` depoya girmediği için eğitim ve doğrulama dosyaları özel bir Kaggle veri seti olarak yüklenir. `outputs/kaggle_dataset/trgec-pilot-veri.zip` (2,4 MB) dosyasını kaggle.com > Datasets > New Dataset ile yükle, görünürlüğü **Private** bırak, adını `trgec-pilot-veri` koy. Sonra not defterinde Input > Add Input ile ekle. Pakette yalnızca eğitim ve doğrulama dosyaları var (`gecturk_train_12k`, `oscar_train_12k`, `gecturk_dev_2k`, `oscar_dev`, `oscar_dev_clean`); test setleri bilerek konmadı.
 
+## İki kartta yan yana (K34)
+
+Kaggle'ın "GPU T4 x2" oturumunda iki kart var. Not defterindeki `PARALLEL_RUNS` listesi doluysa bu işler `scripts/run_parallel.py` ile iki kartta yan yana çalışır. Her satır bir `run_pilot.py` çağrısıdır ve tek bir karta bağlanır. İşler önce ayrı özet dosyalarına yazar; sonunda özetler `outputs/pilot_summary.json`'da birleşir ve `pilot_outputs.zip` bir kez kurulur. Bir işin hatası öbürünü durdurmaz.
+
+Yerelde akışı sınamak için (CPU; kart numarası etkisizdir):
+
+```
+python scripts/run_parallel.py --stagger 0 --summary <geçici klasör>/ozet.json --no-pack --jobs "--config configs/k34_lr1e-4.yaml --models ufakai/ufakzeka-1 --modes correct --smoke-test" "--config configs/k34_lr4e-4.yaml --models ufakai/ufakzeka-1 --modes correct --smoke-test"
+```
+
 ## Duman testi nedir?
 
 Eğitim betiğinin 8 örnek ve 2 adımla, 4-bit nicemleme kapalı olarak CPU'da çalıştırılmasıdır. Amaç modeli eğitmek değil; veri yükleme, biçimlendirme, kayıp hesabı ve kaydetme adımlarının hatasız çalıştığını görmektir. 4-bit nicemleme CUDA ister, bu yüzden yerelde kapatılır.

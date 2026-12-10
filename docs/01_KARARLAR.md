@@ -413,3 +413,57 @@ Tarih: 2026-12-06. Kullanıcı kararı ("Evet, v4'ü ekle"). Test setleri bu tar
 - **Bedel:**
   - D2-v4 70.983'ten 73.863 örneğe çıkar; eğitim yaklaşık 10 dakika uzar (toplam yaklaşık 3,9 saat).
   - Sosyal medya kısaltmaları yazım düzeltmesinden çok normalleştirmeye yakın. OSCAR altınları onları açıyor. Ama GECTurk kurallarıyla işaretlenmiş film yorumları altınında karşılığı yoksa orada yanlış pozitif sayılabilir. Bu, sınırlılık olarak raporlanır.
+
+**2026-12-10 notu (kullanıcı kararı, test setleri açılmadan önce):** Ana model D2-v4 oldu ve adı NevAI-v1 kondu.
+
+- **Karar:** Geliştirme D2-v4 üzerinden sürer. Yukarıdaki seçim kuralı D2'yi seçmişti (koşul 2 sağlanmadı, fark −0,13). Bu not o kuraldan bilinçli bir sapmadır; kural ve sonucu raporda olduğu gibi yazılır.
+- **Neden (kullanıcının gerekçesi):** Genel doğrulukta fark yok, D2-v4 uç durumlarda daha iyi.
+  - Üç seçim setinde iki model ayırt edilemiyor: 82,00 ve 81,87. Denetimin işaretlediği 43 altın çıkarılınca D2-v4 +0,03 önde (rapor 08, bölüm 6.5).
+  - D2-v4, D2'nin de/da zayıflığını gideriyor: `rule_1` tam doğru %70,5 → %80,1 (p ≈ 0,003).
+  - Yeni kategorilerde +8,1 (`edge_dev_v4`). Kullanıcının elle denediği cümleleri yalnızca D2-v4 düzeltiyor.
+  - Tek adaptör: D2 ∩ D2-v4 uzlaşmasının iki kat çıkarım süresi ve yeni kategorilerdeki recall kaybı (93,5 → 71,1) kabul edilmedi (rapor 10, bölüm 4).
+- **Ad:** NevAI-v1, Ali Şir Nevai'den esinle. Tanım: Mecellem-Qwen3-1.7B-TR tabanı ve `d2_v4` adaptörü.
+  - Yapılandırma, dosya ve klasör adlarında `d2_v4` kalır; rapor 08–10 ve Kaggle çıktıları bu adla üretildi.
+  - Rapor, demo ve Hugging Face'te NevAI-v1 kullanılır.
+  - Hugging Face model aramasında "nevai" adlı model çıkmadı (2026-12-10).
+- **Değişmeyen:** D1 ve D2 test setlerinde yine birer kez ölçülür; AS2'nin cevabı D1 ile D2'nin karşılaştırmasıdır.
+- **Bedel:**
+  - Önceden yazılmış kuraldan sapma jüride açıklanmalı. Karar test setleri açılmadan verildi; test sayılarını etkilemez.
+  - "D2-v4 daha iyi genelliyor" denemez. Büyük fark, eğitim ekleriyle aynı üreticiden çıkan `edge_dev_v4`'te; genel setlerde fark yok.
+  - D2-v4'ün hatasız cümlede değişiklik oranı `gpt_dev_clean`'de %6,4 (D2 %5,2). Fazladan değişen 5 cümlenin 3'ü doğru düzeltme.
+- **Etkilenen kararlar:**
+  - K33 taslağı: birincil sistem tek adaptörlü olur; taslak yeniden yazılacak.
+  - K25: boyut merdiveninin hangi veriyle eğitileceği ayrıca kararlaştırılacak.
+
+### K34. Hyperparameter ızgarası: learning rate ve epoch (ön kayıt)
+
+Tarih: 2026-12-11. Kullanıcı kararı ("Tam veriyle"). Test setleri bu tarihte hiç açılmadı. Ayrıntı: `GUNLUK.md`, 2026-12-11 kayıtları.
+
+- **Karar:** NevAI-v1'in (D2-v4) verisi ve öbür bütün ayarları sabit kalır; yalnızca learning rate ve epoch denenir. Bütün koşular tam veriyle (73.863 örnek) ve Kaggle'da, aynı donanım ve yazılımla yapılır.
+  - **Aşama 1** (bir oturum, iki T4'te yan yana): learning rate 1e-4 ve 4e-4; 1 epoch; seed 42 (`configs/k34_lr1e-4.yaml`, `configs/k34_lr4e-4.yaml`). 2e-4 hücresi NevAI-v1'dir, yeniden eğitilmez.
+  - **Aşama 2** (bir oturum): aşama 1'in en iyi learning rate'iyle 2 epoch (seed 42). Yan kartta en iyi 1 epoch ayarı seed 43 ile tekrarlanır. "En iyi": üç seçim setinin ortalama F0.5'i en yüksek olan.
+  - **Aşama 3** (isteğe bağlı, ayrıca kullanıcı onayıyla): 2 epoch, kendi 1 epoch karşılığını üç set ortalamasında geçerse, 2 epoch bir kez daha denenir. Bu kez learning rate en iyi değerin yarısıdır, çünkü uzun eğitimde daha düşük değer beklenir.
+  - Her koşu eğitim sırasında validation loss kaydeder: beş doğrulama setinden sabit tohumla 200'er örnek, eğitimden önce bir kez ve sonra 400 adımda bir. Seçimde kullanılmaz; overfitting'i görmek için raporlanır.
+  - Karşılaştırma ham çıktılarla yapılır: süzgeç ve emniyet kemeri yok, üretim sınırı 512, ERRANT-TR `cs`.
+- **Seçim kuralı (önceden):** Bir yapılandırma NevAI-v1'in yerini ancak üç koşulun hepsi sağlanırsa alır.
+  1. Üç seçim setinin (`gecturk_dev_2k`, `gpt_dev`, `oscar_dev`) ortalama F0.5'i NevAI-v1'den (81,87) en az 1 puan yüksek. Fark, aynı ayarın iki seed'i arasındaki ortalama farkından da büyük.
+  2. Ortalama farkın eşleştirilmiş bootstrap %95 aralığı sıfırın üstünde.
+  3. Beş setin hiçbirinde (`gecturk_dev_2k`, `gpt_dev`, `oscar_dev`, `edge_dev`, `edge_dev_v4`) NevAI-v1'den anlamlı biçimde kötü değil: eşleştirilmiş bootstrap aralığının tamamı sıfırın altında değil.
+
+  Birden çok yapılandırma geçerse ortalaması en yüksek olan seçilir. Hiçbiri geçmezse NevAI-v1 ve ayarları kalır; "mevcut ayarlar düzlükte" bulgusu raporlanır. Hatasız cümlede değişiklik oranları raporlanır, seçimde kullanılmaz.
+
+  Kural sonuçlar görülmeden `scripts/compare_k34.py`'de koda döküldü (2.000 yineleme). Betik D2-v4'ü D2 ile karşılaştırınca rapor 08'deki beş farkı ve aralıklarını birebir üretiyor.
+- **Neden:**
+  - Kullanıcı ayarların ölçümle kesinleşmesini istedi. Şimdiye kadar yalnızca learning rate 2e-4 ile 1e-4, 6.000 örnekte denendi (rapor 05, bölüm 12.2).
+  - **Alt küme yerine tam veri:** 15 bin örnekte 1 epoch 938 adım, tam veride 4.617. Alt kümede ikinci epoch'un kazancı büyük olasılıkla eksik eğitimden gelir ve tam veriye taşınmaz. Kısa eğitim yüksek learning rate'i de kayırır. Son model zaten tam veriyle eğitileceği için toplam maliyet aşağı yukarı aynı.
+  - **İki kart:** Kaggle oturumunda iki T4 var ve kota oturum süresiyle düşüyor. İki tam koşu bir oturumda yan yana çalışır (`scripts/run_parallel.py`).
+  - **Rank ızgarada yok:** QLoRA makalesine göre adaptör bütün katmanlara eklendiğinde rank sonucu etkilemiyor (Dettmers vd. 2023, bölüm 4). Bizim ayar zaten bütün doğrusal katmanlar.
+- **Etkilenen kararlar:**
+  - K20 (Kapı B): learning rate ve epoch donmuştu; bu not onları yalnızca bu ızgara için açar. Veri, `max_len` ve öbür ayarlar donmuş kalır.
+  - K25: keşif listesine beşinci madde.
+  - K32 (2026-12-10 notu): NevAI-v1 tabandır. Seçim kuralını geçen yapılandırma NevAI-v2 adayı olur.
+- **Bedel:**
+  - Yaklaşık 15,5 saat Kaggle oturum süresi; aşama 3 ile yaklaşık 25.
+  - Seed tekrarı yalnızca bir ayarda; gürültü tahmini kabadır.
+  - Aşamalı tasarım learning rate ile epoch'un etkileşimini yalnızca en iyi learning rate çevresinde ölçer.
+  - Veri temizliği kararı ızgaradan sonra verilir. Temizlik yapılırsa kazanan ayarla bir tam koşu daha gerekir.

@@ -127,3 +127,11 @@ Eğitimsiz Kumru cevabın başına sık sık `Cümle:` yazar; skorlayıcı bunu 
 ### Uzun düzeltme listesi çıktı sınırına sığmaz
 
 Çok hatalı uzun cümlelerde (OSCAR) "düzelt ve etiketle" çıktısındaki liste 256 tokenlık sınırı aşabilir (Mecellem, 500 cümlede 22). Düzeltilmiş cümle listeden önce yazıldığı için skor etkilenmez; liste yarım kalır ve çıktı bozuk biçimli sayılabilir.
+
+### Validation loss ve PEFT (K34)
+
+`Trainer` hangi girdinin etiket olduğunu modelin `forward` imzasından okur. PEFT modeli asıl modelin argümanlarını gizlediği için bu okunamaz; `label_names` verilmezse validation loss sessizce hiç hesaplanmaz. `train.py` bu yüzden `label_names=["labels"]` verir. İkinci tuzak: `prediction_loss_only=True` verilmezse `Trainer` her konum için sözlüğün tamamına ait çıktıları biriktirir (Qwen3'te 152 bin); bellek taşar.
+
+### İki kart, tek kota
+
+Kaggle'ın "GPU T4 x2" oturumunda iki kart var; `run_pilot.py` tek kartı kullanır (`CUDA_VISIBLE_DEVICES=0`), çünkü 4-bit model iki karta bölünürse eğitim bozulur. İki kartı kullanmanın yolu iki ayrı işi yan yana çalıştırmaktır (`scripts/run_parallel.py`). Kayıtlarımıza göre kota oturum süresiyle düşüyor, kart sayısıyla değil (GUNLUK 2026-12-11). İki süreç aynı dört çekirdeği ve işlemci belleğini paylaşır; model yükleme belleği aynı anda dolmasın diye ikinci kart birkaç dakika sonra başlar.

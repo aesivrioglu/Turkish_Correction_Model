@@ -9,6 +9,9 @@ boyutu elle sabitlenmez; taşarsa yarıya indirilip yeniden denenir.
 
 from __future__ import annotations
 
+import zipfile
+from pathlib import Path
+
 OOM_MARKERS = ("CUDA out of memory", "OutOfMemoryError")
 
 
@@ -52,3 +55,34 @@ def training_status(train_ok: bool, loss_first: float | None, loss_last: float |
     if loss_last >= loss_first:
         return STATUS_NO_LEARNING
     return STATUS_OK
+
+
+def merge_summaries(*summaries: list[dict]) -> list[dict]:
+    """Özet listelerini birleştirir; aynı koşu adı birden çok kez varsa sonuncusu kalır.
+
+    run_pilot.py tek bir özet dosyasına bu kuralla yazar (aynı adlı koşu yenisiyle
+    değişir). İki kartta yan yana çalışan işler (scripts/run_parallel.py) önce ayrı
+    dosyalara yazar, sonra bu işlevle birleşir; iki süreç aynı dosyaya aynı anda yazmaz.
+    """
+    merged: dict[str, dict] = {}
+    for summary in summaries:
+        for entry in summary:
+            merged.pop(entry["run"], None)
+            merged[entry["run"]] = entry
+    return list(merged.values())
+
+
+def pack_outputs(outputs: Path, summary_path: Path, archive: Path) -> Path:
+    """İndirilecek dosyaları tek zip'e koyar: tahminler, günlükler, eğitim özetleri ve özet dosyası.
+
+    Adaptör ağırlıkları dahil edilmez (büyüktür; gerekirse çekirdek çıktısından ayrıca indirilir).
+    """
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+        wanted = list((outputs / "predictions").rglob("*")) + list((outputs / "logs").rglob("*.log"))
+        wanted += list((outputs / "adapters").glob("*/run_meta.json"))
+        for path in wanted:
+            if path.is_file():
+                bundle.write(path, path.relative_to(outputs).as_posix())
+        if summary_path.is_file():
+            bundle.write(summary_path, "pilot_summary.json")
+    return archive

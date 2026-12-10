@@ -13,6 +13,330 @@ Kayıt biçimi:
 - Sıradaki adım:
 ```
 
+## 2026-12-11, görev 04 (K34 hazırlığı: validation loss kaydı, iki kartlı çalıştırıcı)
+
+- Yapılan:
+  - Kullanıcı ızgarayı tam veriyle seçti ("Tam veriyle"). K34 ön kayıt olarak `01_KARARLAR.md`'ye yazıldı: aşamalar, seçim kuralı, bedel.
+  - **Validation loss** (`scripts/train.py`, `trgec.mixture.load_validation_loss_records`): beş doğrulama setinden 200'er örnek, eğitimden önce, 400 adımda bir ve son adımda.
+    - Örnek seçimi koşunun seed'inden bağımsız; seed tekrarı aynı örneklerde ölçülür. Test setleri reddedilir.
+    - `label_names=["labels"]` ve `prediction_loss_only=True` verildi; ikisi olmadan PEFT ile validation loss ya hiç hesaplanmaz ya da belleği taşırır (`03_TEKNIK_NOTLAR.md`).
+    - `run_meta.json`'a `eval_losses`, `epochs` ve `seed` eklendi.
+  - **İki kart** (`scripts/run_parallel.py`): her iş tek bir karta bağlı ayrı süreç; ikinci kart 180 sn sonra başlar; özetler sonunda birleşir, zip bir kez kurulur.
+    - `run_pilot.py`'ye `--summary` ve `--no-pack` eklendi.
+    - `pack_outputs` ile `merge_summaries` `trgec.pilot`'a taşındı.
+    - Duman testi klasör adı `smoke_<çalışma>__<model>` oldu: yan yana iki duman testi aynı klasöre yazmasın.
+  - **Yapılandırmalar:** `configs/k34.yaml` (ortak taban), `k34_lr1e-4.yaml`, `k34_lr4e-4.yaml`. Grup doğrudan 2 × 8; NevAI-v1 de bellek yüzünden 2 × 8 ile eğitilmişti, etkin grup 16.
+  - **Not defteri:** `kaggle/calistirici.ipynb` ve Kaggle'a gönderilecek kopya (`outputs/kaggle_kernel/`) `PARALLEL_RUNS` ile güncellendi. Kopyadaki adaptör hücresi depodaki şablona da geçti. Ek olarak `free -h` ve `nproc` çıktısı kaydedilir.
+  - Belgeler: `03_TEKNIK_NOTLAR.md` (iki tuzak), `04_ORTAM_VE_IS_AKISI.md`, `kaggle/README.md`, görev 04.
+- Ölçülen:
+  - `pytest -q`: 236 test geçti (9 yeni). Yeni testlerden biri aşama 1 yapılandırmalarının NevAI-v1'den yalnızca learning rate'te ayrıldığını sınıyor.
+  - **Yan yana duman testi** (`run_parallel.py`, CPU, iki iş): ikisi de çıkış kodu 0 ile bitti (14,0 ve 13,1 dk). Her biri 7/7 set tahmin etti; iki özet tek dosyada birleşti. İki işin ilk validation loss değeri aynı (0,7748): örnek seçimi yapılandırmadan bağımsız.
+  - **Duman testi** (`train.py --smoke-test`, iki yapılandırma): validation loss başta, her 2 adımda ve son adımda ölçüldü; learning rate yapılandırmadan geldi (1e-4 ve 4e-4).
+    - İlk sürüm son adımı iki kez ölçüyordu: transformers 5.24 son adımı zaten ölçüyor. Ek çağrı kaldırıldı.
+  - **Veri:** Kaggle veri setindeki 15 dosya (D2-v4 kaynakları, `v4_haric`, yedi doğrulama seti) yereldekilerle birebir aynı (md5). Yükleme gerekmiyor.
+- Karar ya da değişiklik: K34 (ön kayıt, kullanıcı kararı). Seçim kuralında beş setin hiçbirinde anlamlı kötüleşme olmaması koşulu uç durum setlerini de kapsıyor (`edge_dev`, `edge_dev_v4`).
+- Sorun ya da açık soru:
+  - Commit, push ve Kaggle koşusu kullanıcı onayı bekliyor. Kaggle not defteri depoyu `main`'den klonladığı için değişikliklerin `main`'e gitmesi gerekiyor.
+  - Çalışma ağacında önceki oturumlardan commit edilmemiş işler de var (rapor 09–10, `trgec.postprocess`, `trgec.guard`). `guard.py`, `postprocess.py`'yi içe aktarıyor; ikisi birlikte commit edilmeli. Zemberek içe aktarması tembel olduğundan Kaggle'da ek kurulum gerekmiyor (denendi).
+  - **Seçim kuralının kodu** sonuçlar gelmeden yazıldı:
+    - `scripts/compare_k34.py`: üç koşul, aşama 2 için en iyi koşu, hatasız cümle oranları.
+    - `trgec.bootstrap.paired_bootstrap_mean`: üç set ortalamasının eşleştirilmiş bootstrap'ı; 2 yeni test.
+    - Sınama: D2-v4'ü D2 ile karşılaştırınca rapor 08'deki beş fark ve aralık birebir çıktı (ör. `edge_dev_v4` +8,1, +5,9 / +10,4). Üç set ortalaması farkı −0,1 (−0,6 / +0,4).
+- Sıradaki adım: Onay gelirse iki commit (önceki işler; K34 hazırlığı), push ve Kaggle'da aşama 1 (yaklaşık 5,5 saat). Sonra yerelde skorlama, aşama 2 yapılandırmaları.
+
+## 2026-12-11, görev 04 (ızgara: tam veri önerisi; Colab ve Lightning AI değerlendirmesi)
+
+- Yapılan:
+  - Kullanıcı ızgaranın neden hâlâ başlamadığını sordu ve Kaggle'a ek olarak Google Colab ile Lightning AI kullanmayı önerdi. Değerlendirme sohbette verildi.
+  - Kotanın nasıl sayıldığına kendi kayıtlarımızdan, iki platformun ücretsiz koşullarına web'den bakıldı. Model çalıştırılmadı, test setlerine dokunulmadı.
+- Ölçülen:
+  - **Kota oturum süresiyle düşüyor (kayıtlarımızdan):** oturumlarımız iki T4'lüydü.
+    - Deneme koşusu (yaklaşık 0,4 saat) ve sekiz adaylık pilot (2 saat 55 dakika) sonrasında kullanım yaklaşık 4,5 saat görünüyordu. Kart başına sayılsaydı bu ikisi tek başına en az 6,6 saat ederdi.
+    - pilot2 oturumu (2,8 saat) kullanımı yaklaşık 7 saate çıkardı (rapor 03, bölüm 6 ve 10.8).
+    - Sonuç: ikinci kartı kullanmak kotaya ek yük getirmiyor.
+  - **Alt kümede epoch ölçülemez:** 15 bin örnekte 1 epoch 938 adım, tam veride 4.617. 15 binde ikinci epoch'un kazancı büyük olasılıkla eksik eğitimden gelir. Veri 6 binden 64 bine çıkınca (pilot7 → D2) skor setine göre 1,6–7,1 puan arttı. learning rate'te de kısa eğitim yüksek değeri kayırır.
+  - **Süre (3,235 sn/adım):** tam veri 1 epoch yaklaşık 5 saat (tahmin ve validation loss dahil), 2 epoch yaklaşık 9,5 saat.
+  - **Colab (resmî SSS):** ücretsiz kaynak garanti değil, sınırlar yayımlanmıyor ve zamanla değişiyor, boşta kalan oturum kapanıyor.
+  - **Lightning AI:** ücretsiz koşullar 2026'da değişmiş. İkincil kaynaklar çelişiyor: bir kaynak tek seferlik 30 kredi (25'i kart ekleyince), öbürü aylık 50 GPU saati diyor. Resmî fiyat sayfası doğrulanamadı.
+- Karar ya da değişiklik: Yok. Öneri değişti ve onay bekliyor:
+  - Izgara tam veriyle, yalnızca Kaggle'da, iki kartta.
+    - Oturum 1, yaklaşık 5,5 saat: learning rate 1e-4 ve 4e-4, 1 epoch, yan yana. 2e-4 hücresi NevAI-v1 olarak hazır.
+    - Oturum 2, yaklaşık 10 saat: en iyi learning rate ile 2 epoch; yan kartta en iyi 1 epoch ayarının ikinci seed'i.
+    - Toplam yaklaşık 15,5 saat. 15 binlik ızgara (yaklaşık 6 saat) artı son model için zorunlu tam veri koşusu (5–10 saat) aşağı yukarı aynı tutuyor.
+  - 2 epoch işe yararsa komşu learning rate'te bir oturum daha (yaklaşık 10 saat). Tam 3 × 2 ızgara tam veriyle yaklaşık 25 saat eder.
+  - Colab ve Lightning AI şimdilik kullanılmayacak, yedek kalacak. Bir ızgaranın koşuları aynı donanım ve yazılımda olmalı.
+- Sorun ya da açık soru:
+  - Kullanıcı daha önce 15 bin örneği seçmişti; seçim yeniden onun.
+  - 2 epoch'lu oturum 12 saatlik sınıra yaklaşık 2 saat pay bırakıyor; iki süreç işlemciyi paylaşırsa yavaşlama olabilir.
+- Sıradaki adım: Kullanıcı seçince K34, validation loss kaydı, iki kartı kullanan çalıştırıcı, `--smoke-test` ve `pytest`; sonra commit/push onayı ve Kaggle koşusu.
+
+## 2026-12-11, görev 04 (ızgara tasarımı: 15 bin örnek, learning rate × epoch; ikinci T4)
+
+- Yapılan:
+  - Kullanıcı grid search istedi (15 bin örnek) ve gerekirse ikinci bir Kaggle hesabında paralel eğitim önerdi. Değerlendirme sohbette verildi.
+  - Üç şey kontrol edildi. Model çalıştırılmadı, test setlerine dokunulmadı.
+    - Önceki Kaggle oturumlarının `nvidia-smi` çıktısı (`outputs/kaggle/{deneme2,pilot,pilot2,pilot34,pilot5}/trgec-pilot.log`).
+    - Kodun hangi ekran kartını kullandığı (`scripts/run_pilot.py`, `train.py`, `predict.py`).
+    - Kaggle kullanım koşulları (web).
+- Ölçülen:
+  - **Her oturumda iki T4 var, biri boşta:** günlüklerde GPU 0 ve GPU 1 listeleniyor. Kod yalnızca birini kullanıyor (`run_pilot.py`: `CUDA_VISIBLE_DEVICES` varsayılanı `0`; `device_map={"": 0}`). `CUDA_VISIBLE_DEVICES` dışarıdan verilirse ikinci kart seçilebiliyor.
+  - **İkinci hesap kurallara aykırı:** Kaggle kullanım koşulları birden fazla etkin hesabı yasaklıyor; yaptırımı hesabın kapatılması.
+  - **Kotanın iki kartlı oturumda nasıl sayıldığı doğrulanamadı.** Oturumlarımız zaten iki kartlıydı; ikinci kartı kullanmak saat başına harcamayı değiştirmez, süreyi kısaltır.
+  - **15.000 örnek, D2-v4 oranlarında:** `gecturk_train_v3` 4.858, `edge_train_v3` 2.256, `edge_train_v3_organik` 963, `gpt_train_v3` 3.644, `organic_clean_v3` 1.215, `gecturk_dada_v4` 890, `edge_train_v4_ek` 1.174. Epoch başına 938 adım (tam eğitimin %20'si).
+- Karar ya da değişiklik: Yok. Öneri değişti ve onay bekliyor; onaylanırsa K34 olarak yazılır.
+  - 3 × 2 ızgara, altı koşu: learning rate {1e-4, 2e-4, 4e-4} × epoch {1, 2}; 2e-4 ve 1 epoch hücresi bugünkü ayar (taban).
+  - Üst değer 3e-4 yerine 4e-4: ızgarada değerler eşit oranla artıyor, aralık daha geniş.
+  - İki T4'te paralel, tek oturumda. İkinci Kaggle hesabı açılmayacak.
+  - Seçim kuralı aynı: bir hücre ancak tabana göre üç set ortalamasında en az 1 puan öndeyse, eşleştirilmiş bootstrap aralığı sıfırın üstündeyse ve hiçbir sette anlamlı biçimde kötü değilse seçilir.
+- Sorun ya da açık soru:
+  - **Süre (tahmin):** 1 epoch'lu koşu yaklaşık 75 dk, 2 epoch'lu yaklaşık 124 dk; altı koşu sırayla yaklaşık 10 saat, iki kartta yaklaşık 5,5–6 saat. İki süreç aynı 4 çekirdeği paylaşacağı için yavaşlama olabilir; ilk oturumda görülecek.
+  - Tek seed: altı hücrenin en iyisi şans eseri iyi görünebilir. 1 puanın altındaki farklar ayar değiştirmek için yeterli sayılmayacak.
+  - Alt küme sonuçları tam ölçeğe kısmen taşınır; kazanan hücre tam ölçekte bir kez doğrulanır. 2 epoch'lu bir hücre kazanırsa bu yaklaşık 9 saatlik bir koşu demek; o karar o zaman verilir.
+  - Paralel çalıştırma için küçük kod gerekir: iki iş kuyruğu, taban modelin bir kez indirilmesi, özet dosyasına eşzamanlı yazımın önlenmesi.
+- Sıradaki adım: Kullanıcı onaylarsa K34; alt küme seçimi (seed'li rastgele), `scripts/train.py`'ye validation loss kaydı, altı yapılandırma, paralel çalıştırıcı, `--smoke-test` ve `pytest`; sonra commit/push onayı ve Kaggle koşusu.
+
+## 2026-12-11, görev 04 (hyperparameter denemesinin yeniden tasarımı: 20 bin örnek, üç kol)
+
+- Yapılan:
+  - Kullanıcı alt kümeyi en az 20 bine çıkarmayı ve altı kol yerine en verimli üç kolu önerdi. Ayrıca ayarların birlikte değiştirilmesini ve en iyi ayarların nasıl bulunduğunu sordu. Değerlendirme sohbette verildi.
+  - İki varsayım kontrol edildi. Yalnızca eğitim dosyaları okundu; model çalıştırılmadı, test setlerine dokunulmadı.
+    - Alt kümenin nasıl seçildiği: `trgec.mixture` her dosyanın ilk `limit` kaydını alıyor.
+    - LoRA rank hakkındaki literatür bulgusu: QLoRA makalesi web'den okundu.
+- Ölçülen:
+  - **20.000 örnek, D2-v4 oranlarında:** `gecturk_train_v3` 6.478, `edge_train_v3` 3.007, `edge_train_v3_organik` 1.284, `gpt_train_v3` 4.858, `organic_clean_v3` 1.619, `gecturk_dada_v4` 1.187, `edge_train_v4_ek` 1.566. Toplam 19.999 (`v4_haric` düşülmeden); 1.250 adım, tam eğitimin %27'si.
+  - **İlk N kayıt altı dosyada temsil edici:** sınıf payı ve hatasız oranı farkı en çok 1,3 puan.
+  - **`gecturk_dada_v4` kural sırasına göre dizili:** ilk 1.187 kaydın %75,2'si `rule_1` (dosyada %33,9), `rule_6` %14,8 (dosyada %48,9). Bu dosyada ilk N kayıt temsil etmiyor.
+  - **QLoRA (Dettmers vd. 2023), bölüm 4:** en kritik LoRA hyperparameter'ı adaptörün kaç katmana eklendiği; "projection dimension r" performansı etkilemiyor (LLaMA 7B, Alpaca; ek A.1'deki ızgara r 8–256). Bizim ayar zaten bütün doğrusal katmanlar. Başka model ve görev: kanıt değil, ön beklenti.
+- Karar ya da değişiklik: Yok. Öneri değişti ve onay bekliyor; onaylanırsa K34 olarak yazılır.
+  - Alt küme 20.000 örnek.
+  - Dört koşu: taban (learning rate 2e-4, rank 16, 1 epoch), learning rate 1e-4, learning rate 3e-4, 2 epoch. Rank kolları ve ikinci seed çıkarıldı.
+  - İkinci seed yerine önceden yazılan eşik: üç set ortalamasında en az 1 puan ve eşleştirilmiş bootstrap aralığı sıfırın üstünde; hiçbir sette anlamlı kötüleşme yok.
+- Sorun ya da açık soru:
+  - **Süre:** koşu başına yaklaşık 1,5 saat (eğitim 44–65 dk, tahmin yaklaşık 22 dk); 2 epoch'lu koşu yaklaşık 2,6 saat. Toplam yaklaşık 6–7 GPU saati; bir tam eğitimden (4,6 saat) pahalı.
+  - Alt küme sonuçları learning rate ve epoch için tam ölçeğe kısmen taşınır (adım sayısı 3,7 kat az). Kazanan çıkarsa tam ölçekte tek koşuyla doğrulanır.
+  - Tek tek deneme, yalnızca birlikte değişince işe yarayan ayar çiftlerini göremez. İki kol birden kazanırsa birleşimi ayrıca denenir.
+  - Alt küme seçimi için `trgec.mixture`'a seed'li rastgele seçim eklenmeli (`gecturk_dada_v4` yüzünden).
+- Sıradaki adım: Kullanıcı onaylarsa K34, alt küme seçimi, `scripts/train.py`'ye validation loss kaydı, kol yapılandırmaları, `--smoke-test` ve `pytest`; sonra commit/push onayı ve Kaggle koşusu.
+
+## 2026-12-10, görev 04 (toplantı özeti PDF'i; hyperparameter denemesi ve veri temizliği planı)
+
+- Yapılan:
+  - 11 Aralık danışman toplantısı için 5 sayfalık özet hazırlandı: `docs/sunum/2026-12-11_ara_degerlendirme.pdf`; kaynağı aynı klasördeki `.html`.
+    - İçerik: hedef ve yayımlanmış skorlar, yapılanlar, sekiz aday, veri karışımları, hyperparameter tablosu ve training loss eğrisi, validation sonuçları, hedefe uzaklık, denemeler, sıradaki adımlar, danışmanla netleştirilecekler.
+    - Sayılar rapor 02–10, `01_KARARLAR.md` ve eğitim kayıtlarından aktarıldı. Yeni ölçüm yok; model çalıştırılmadı, test setlerine dokunulmadı.
+    - PDF, HTML'den Edge'in başsız kipiyle basıldı (`msedge --headless --print-to-pdf`); grafikler satır içi SVG. Yeni bağımlılık eklenmedi. Üretici betik oturum karalama klasöründe (`ozet_pdf.py`); depoya girmedi.
+  - Kullanıcı küçük hyperparameter denemesini, veri temizliği kararını da ondan sonra vermeyi istedi. Deneme planı ve temizlik seçenekleri sohbette sunuldu.
+- Ölçülen: Yeni ölçüm yok. PDF'e giren NevAI-v1 validation değerleri (precision / recall / F0.5; `outputs/eval/d2_v4__Mecellem-Qwen3-1.7B-TR__correct/`):
+  - `gecturk_dev_2k` 90,8 / 94,7 / 91,6; `gpt_dev` 88,7 / 84,4 / 87,8; `oscar_dev` 62,8 / 84,4 / 66,2;
+  - `edge_dev` 87,7 / 91,1 / 88,4; `edge_dev_v4` 93,1 / 93,5 / 93,2.
+- Karar ya da değişiklik: Yok. Önerilen deneme onay bekliyor; onaylanırsa ön kayıt olarak K34 yazılır.
+  - 6.000 örnek, D2-v4 oranlarında; yalnızca validation setlerinde.
+  - Altı kol: taban (rank 16, learning rate 2e-4, 1 epoch, seed 42), aynı ayar seed 43 (gürültü tabanı), rank 8 (alpha 16), rank 32 (alpha 64), learning rate 3e-4, 2 epoch.
+  - Eğitim sırasında validation loss kaydı (`scripts/train.py`'ye ek).
+- Sorun ya da açık soru:
+  - **Süre düzeltmesi:** Önceki mesajdaki "kol başına 12–13 dakika" yalnızca eğitim süresiydi. Yedi validation setinde tahminle birlikte kol başına yaklaşık 40 dakika; altı kol yaklaşık 4–4,5 GPU saati.
+  - 6.000 örnek tam eğitimin 1/12'si. Küçük veride hızlı öğrenen ayar iyi görünür; deneme yön verir, kesin cevabı tam ölçekte tek koşu verir.
+  - Veri temizliğinin etkisi 6.000 örnekte ölçülemez (yaklaşık 100 çift değişir); etkisi ancak tam eğitimde görülür.
+  - Hedefe uzaklık ölçülemiyor: test setleri açılmadı. PDF bunu açıkça söylüyor (bölüm 7).
+  - Eğri çizimi için matplotlib yeni bağımlılık; kullanıcıya sorulacak. Kaggle koşusundan önce commit ve push için ayrıca onay gerekir.
+  - PDF'te öğrenci adı, danışman ve üniversite yok; kullanıcı isterse eklenir.
+- Sıradaki adım: Kullanıcı planı onaylarsa K34; `scripts/train.py`'ye validation loss kaydı, kol yapılandırmaları, `--smoke-test` ve `pytest`; sonra commit/push onayı ve Kaggle koşusu. Veri temizliği kararı denemenin sonucuna göre.
+
+## 2026-12-10, görev 04 (uzun girdi ölçümü, hyperparameter özeti, eğitim eğrileri)
+
+- Yapılan:
+  - Kullanıcının üç sorusu cevaplandı: "uzun girdi" ile ne kastedildiği, kullanılan hyperparameter'lar ve birbirleriyle bağlantıları, eğitim eğrilerinin çizilip çizilemeyeceği.
+  - "Uzun girdi" önerisi veriyle sınandı. Yalnızca doğrulama setleri ve eğitim dosyaları okundu; model çalıştırılmadı, test setlerine dokunulmadı. Sonuç rapor 09 bölüm 2.2'ye ek ölçüm olarak yazıldı.
+  - NevAI-v1 eğitiminin kayıtlı üç eğrisi (training loss, learning rate, gradient norm) sohbet içinde çizildi. Depoya kod ya da şekil eklenmedi.
+- Ölçülen:
+  - **Uzun tek cümle sorun değil:** `gecturk_dev_2k`'de F0.5 1–10 kelimede 90,2; 21–40 kelimede 92,2; 41+ kelimede 92,5 (17 satır).
+  - **`oscar_dev`'deki düşüş precision'dan:** 77,1 (1–10 kelime) → 60,2 (41+; 46 satır). Recall %84–89 arasında sabit; precision 74,6 → 56,2.
+  - **Düşüşün kaynağı altının kapsamı:** Türkçe karakter düzeltmelerinin altında bulunma oranı her uzunlukta %83–86. Modelin eklediği 158 noktalamanın hiçbiri altında yok; büyük harf düzeltmelerinde oran %69 → %18.
+  - **Uzun satırların içeriği** (46 satır, asistan okudu): yaklaşık 34'ü noktasız art arda yazılmış birkaç cümle, 9'u tek uzun resmi cümle, 3'ü liste ya da ilan.
+  - **Çok cümleli satırlar:** eğitimde 4.527 (%6,1). `edge_dev_v4`'te fark yok (92,9 ve 93,2). `gpt_dev`'de çok cümleli 28 satır 80,6, tek cümleliler 88,4; kaçanlar cümle başı büyük harf ve noktalama.
+  - **Eğitim kayıtları:** D1, D2 ve D2-v4 için her 20 adımda loss, learning rate ve gradient norm kayıtlı (`trainer_state.json`). D2-v4'te gradient norm ortalaması 0,26; kayıtlı 230 noktanın 3'ü 1,0 eşiğinin üstünde, üçü de ilk 200 adımda.
+  - **Loss tek başına kalite ölçüsü değil:** son %10'un ortalaması D1 0,012; D2 0,032; D2-v4 0,030. En düşük loss D1'de, ama D1 organik doğrulama setlerinde geride.
+- Karar ya da değişiklik: Karar yok. Asistanın önerisi değişti: önerilen NevAI-v2 turundan "uzun girdi" parçası çıkarıldı (kanıtı zayıf).
+- Sorun ya da açık soru:
+  - validation loss eğrisi yok: `scripts/train.py` eğitim sırasında değerlendirme yapmıyor, yalnızca son iki kayıt noktası saklanıyor. Eğri ancak yeni bir koşuda, eğitim betiğine küçük bir ekle alınabilir.
+  - Yerel ortamda grafik kitaplığı kurulu değil (matplotlib, plotly yok). Şekilleri dosyaya kaydetmek yeni bağımlılık ister; kullanıcıya soruldu.
+  - Ölçüm betikleri oturum karalama klasöründe (`uzunluk_olcumu.py`, `uzunluk_ek.py`); depoya girmedi.
+- Sıradaki adım: Kullanıcı kararı bekleniyor: uzun girdi parçası olmadan sade tur (önce küçük hyperparameter duyarlılık denemesi, tam eğitim onun sonucuna göre) ya da doğrudan test hazırlığı. Tur seçilirse önce ön kayıt (K34) yazılıp gösterilir.
+
+## 2026-12-10, görev 04 (ana model NevAI-v1; eğitim verisi denetimi)
+
+- Yapılan:
+  - Kullanıcı kararı: ana model D2-v4, adı NevAI-v1 (K32, 2026-12-10 notu). D2 ∩ D2-v4 uzlaşması reddedildi: iki kat çıkarım ve uç durum kaybı. K33 taslağı tek adaptörlü olarak yeniden yazılacak.
+  - Ad kontrolü: Hugging Face model aramasında "nevai" 0 sonuç. Web aramasında aynı adla ürün bulunmadı (benzer ad: neevai.io).
+  - Kullanıcının "daha temiz veri ve hyperparameter analizi" önerisi için iki ölçüm yapıldı. Yalnızca CPU; model çalıştırılmadı, test setlerine dokunulmadı.
+    - D2-v4 eğitiminin loss eğrisi (`trainer_state.json`).
+    - Eğitim hedeflerinin denetimi: çıkarım sonrası süzgeçlerin sınıflandırıcıları (`trgec.postprocess`) D2-v4'ün 73.863 eğitim çiftine uygulandı. Betik oturum karalama klasöründe (`veri_denetimi.py`); depoya girmedi.
+- Ölçülen:
+  - **Loss:** onda birlik dilimlerde 0,096 → 0,042 → 0,038 → 0,036 → 0,036 → 0,033 → 0,031 → 0,031 → 0,031 → 0,030. Son %40 düz. Her örnek bir kez görüldüğü için bu, görülmemiş örnekteki loss'un tahmini; darboğaz optimizasyon değil.
+  - **GPT GEC çiftleri (17.889):**
+    - 754'ünde (%4,2) hedef bir kelimeyi başka kelimeyle değiştiriyor, ekliyor ya da siliyor ("uzak değişim").
+    - 518'inde (%2,9) düzeltmenin yeni metninde Zemberek'in çözümleyemediği sözcük var.
+  - **Okuma** (asistan, 30'ar örnek; kullanıcı doğrulamadı):
+    - Uzak değişimlerin yaklaşık 21'i gerçekten yanlış: `biletsiz → ücretsiz`, `adasim → arkadaşım`, `kilçiklarindan → küçüklerinden`, `egitmenden → eğitimden`.
+    - Geçersiz sözcük işaretlerinin yaklaşık 10'u gerçek sorun: `Irkcilik → Irkçilik`, `Aişe → Aise`, `o**tu**rtulur`. Gerisi özel ad ve yabancı sözcük.
+  - **Öbür dosyalar:** uç durum dosyalarında uzak değişim %0,3–0,6. GECTurk dosyalarındaki işaretler (111 ve 77 satır) hizalama kayması; kirlilik değil.
+  - **Hatasız organik (5.973):** 3.000'lik örneklemde 244 cümlede çözümlenemeyen sözcük var; temiz sayılan GECTurk'te 220. Gerçek artıklar az ama var: `bi` (10), `gore`, `albumlerde`, `ınsanlar`.
+  - **Model veriyi taklit ediyor:** D2-v4'ün `gpt_dev` çıktısında düzeltmelerin %1,3'ü uzak değişim (23 / 1.754); GPT GEC eğitim çiftlerinde %1,2 (788 / 63.453). Geçersiz sözcük üreten düzeltme modelde %1,7, eğitimde %0,9.
+- Karar ya da değişiklik: K32'ye 2026-12-10 notu eklendi (ana model, ad). Başka karar yok.
+- Sorun ya da açık soru:
+  - Otomatik bulunabilen kirlilik karışımın en fazla %2'si ve çıkarım sonrası süzgeçlerin zaten geri aldığı türler. Temizliğin skora etkisi küçük beklenir (süzgecin `gpt_dev` kazancı +1,2).
+  - Geçerli ama yanlış kelime (`metro polisine → metropolise`) ve eşiğin altındaki yeniden yazmalar otomatik bulunamıyor.
+  - Önerilen tek sınırlı tur (NevAI-v2 adayı; Kapı B'yi açar, ön kayıt ister): GPT GEC'te işaretli en fazla 1.272 çiftin çıkarılması, birleştirilmiş uzun girdi örnekleri, 6.000 örnekle küçük hyperparameter duyarlılık denemesi. Kullanıcı kararı bekleniyor.
+- Sıradaki adım: Kullanıcı turu isterse ön kayıt (K34) ve rapor 11. İstemezse K33'ün tek adaptörlü hali ve test hazırlığı (M2 scorer).
+
+## 2026-12-10, görev 04 (durum özeti ve yön sorusu: veri turu ve hyperparameter optimization)
+
+- Yapılan:
+  - Kullanıcının iki sorusu cevaplandı: proje hangi aşamada, ve bundan sonra veri iyileştirme ile hyperparameter optimization yapılmalı mı.
+  - Yalnızca mevcut belgeler ve sonuçlar okundu. Bu kayıt dışında dosya, kod ya da karar değişmedi; hiçbir model çalıştırılmadı, test setlerine dokunulmadı.
+- Ölçülen: Yeni ölçüm yok. Değerlendirmede kullanılan mevcut sayılar:
+  - D2 → D2-v4 (yaklaşık 10 bin hedefli ek örnek): üç set ortalaması 82,00 → 81,87; hedef kategorilerde +8,1 (rapor 08).
+  - Learning rate 2e-4 ile 1e-4 arasındaki fark 0,7–1,6 puan, aralıklar örtüşüyor (rapor 05, bölüm 12.2). Denenmiş başka hyperparameter yok.
+  - Çıkarım sonrası işlem yeni eğitim olmadan +2,8 (82,1 → 84,9; rapor 10).
+- Karar ya da değişiklik: Yok. Öneri: şimdi yeni veri turu ya da hyperparameter optimization yapılmasın. Önerilen sıra: K33 → iki geçişli çıkarım ve boyut merdiveni eğitimleri → M2 scorer → test setleri → quantization, verimlilik tablosu, görülmemiş alan → analiz, demo, rapor.
+- Sorun ya da açık soru:
+  - Yeni bir veri turu ancak test setleri açılmadan önce temiz olur; karar anı şimdi. Kullanıcı isterse dar sürüm: tek ön kayıtlı tur, yalnızca uzun ve çok cümleli girdi, hyperparameter taraması yok. Bu yol Kapı B'yi açar.
+  - M2 scorer hâlâ bağlı değil (`scripts/evaluate.py`, film yorumlarında `NotImplementedError`). Etiketleyicinin 84,2'siyle kıyas için test değerlendirmesinden önce gerekli (K15).
+  - Hedef sayıları: film yorumları 84,2; OSCAR testi 55,4 (ikinci referans 62,8); tweetler 79,0; hatasız cümlede değişiklik %5'in altı.
+- Sıradaki adım: Kullanıcı yolu seçecek. Önerilen yol seçilirse ilk iş K33'ün onayı.
+
+## 2026-12-10, görev 04 (çıkarım sonrası işlem ve emniyet kemeri, rapor 10)
+
+- Yapılan:
+  - Kullanıcı yönü seçti: "Önce çıkarım tarafı". Rapor 09'daki süzgeçler ve iki adaptör uzlaşması koda döküldü:
+    - `src/trgec/postprocess.py`: düzeltmeleri kelime düzeyinde ayırma, uzak değişim ve Zemberek süzgeçleri, uzlaşma;
+    - `src/trgec/guard.py`: harf düzeyinde emniyet kemeri (`char_change_ratio`, `apply_char_guard`);
+    - `scripts/postprocess.py`: var olan tahmin dosyalarına uygular (`--b`, `--guard`).
+  - 11 son işlem ve 3 kemer testi eklendi; 227 testin hepsi geçiyor.
+  - Doğrulama setleri ERRANT-TR ile kesin olarak skorlandı. Hiçbir model çalıştırılmadı; test setlerine dokunulmadı.
+  - Kesin skorlamada bir hata bulundu ve düzeltildi.
+    - Eşit uzunluktaki yeniden bölme blokları ("yada her hangi → ya da herhangi") kelime kelime bölünüyordu.
+    - Kaymış eşleşmeler uzak sayılıyor, doğru düzeltmeler geri alınıyordu: `gecturk_dev_2k`'da geri alınan 57 düzeltmenin 48'i altında vardı.
+  - Kısaltma istisnası katlanmış biçimde karşılaştırılıyor ("tsk" = "tşk"); 16.038 düzeltmeden 3'ünün kararı değişti.
+  - Bulgular `docs/raporlar/10_cikarim_sonrasi.md` içinde; K33 taslağı bölüm 5'te.
+- Ölçülen (F0.5, üç set ortalaması: `gecturk_dev_2k`, `gpt_dev`, `oscar_dev`):
+  - **Token oranlı kemer (K14) zararlı:** hiçbir eşikte F0.5'i artırmıyor; 0,40'ta `gpt_dev` 88,5 → 64,1.
+  - **Harf düzeyinde kemer:** Doğrulama altınlarında yanlış alarm %0. Yapay bozuk çıktılarda alakasız cümlenin %100'ünü, eklemenin %76–89'unu, yarıda kesilmenin %64–73'ünü yakalıyor. Model çıktılarında yalnızca üretim sınırına dayanan cümlelerde devreye giriyor.
+  - D2 + kemer 82,1; D2 + süzgeç 83,5; D2 ∩ D2-v4 84,0; **D2 ∩ D2-v4 + süzgeç 84,9.** Birincil adayın setleri: `gecturk_dev_2k` 92,8, `gpt_dev` 90,0, `oscar_dev` 72,0, `edge_dev` 91,2.
+  - Birincil adayın D2 + kemer'e göre farkı beş sette de anlamlı: +1,5, +1,5, +5,6, +2,0 ve `edge_dev_v4`'te +4,4. Kazanç iki yarıda da var.
+  - Bedeli: `edge_dev_v4`'te D2-v4 + kemer 93,2, birincil aday 89,5; recall 93,5 → 71,1.
+  - Rapor 09'daki benzetim kesin sonuçtan setlerde en fazla 0,7 puan sapıyor.
+- Karar ya da değişiklik: K33 taslağı hazırlandı. Kapsamı: yeni kemer tanımı, süzgeçler, uzlaşma, test için altı yapılandırma, birincil sistem D2 ∩ D2-v4 + süzgeç. Kullanıcı onayı bekliyor; `01_KARARLAR.md`'ye eklenmedi.
+- Sorun ya da açık soru:
+  - `oscar_dev` kazancı iyimser olabilir; altın sözlükle üretilmiş.
+  - Uzlaşma, D2-v4'ün yeni kategorilerdeki kazancını kısmen siliyor. Alternatif birincil sistem D2-v4 + süzgeç: ortalama 83,4, `edge_dev_v4` 93,8.
+  - Süzgeçler doğrulama hatalarına bakılarak tasarlandı; doğrulama kazancı iyimser bir tahmin.
+  - Bölme sorununun bir türü kaldı: SequenceMatcher'ın kaymalı "de" eşleşmeleri, `gecturk_dev_2k`'da yaklaşık 5 düzeltme.
+- Sıradaki adım:
+  - Kullanıcı K33'ü onaylarsa `01_KARARLAR.md` ve görev 04 güncellenir; commit ayrıca onaylanır.
+  - İki geçişli çıkarım (K25, madde 3) test setleri açılmadan doğrulamada denenir.
+  - Sonra Kaggle'da test tahminleri (D1, D2, D2-v4) ve tek seferlik değerlendirme.
+
+## 2026-12-10, görev 04 (dört kategorili eğitim önerisinin değerlendirilmesi)
+
+- Yapılan:
+  - Kullanıcının önerisi değerlendirildi: dört kategoride (uç durum, film yorumu, OSCAR, tweet) geliştirilmiş veriyle ince ayar ve daha çok veri.
+  - Dosya, kod ya da karar değişmedi.
+- Ölçülen (mevcut sonuçlardan, F0.5):
+  - **Aynı karışım, 10,6 kat veri (pilot7 6.000 → D2 63.901):** GECTurk +7,1, `gpt_dev` +1,6, `oscar_dev` +2,0, `edge_dev` +6,7.
+    - Kabaca, veriyi her ikiye katlamak sentetik setlerde yaklaşık +2, organik setlerde yaklaşık +0,5 getiriyor.
+  - **Yeni tür veri, 1,8 kat (D1 → D2, organik veri):** `gpt_dev` +4,7. Aynı türden veriyle bu artışta yalnızca yaklaşık +0,4 beklenirdi.
+  - **Aynı türden hedefli ek (D2 → D2-v4):** genel setlerde fark yok, hedef kategorilerde +8,1.
+  - **Literatürde de aynı tablo:** Ersoy ve Yıldız'da 1,74 milyon satırlık OSCAR GEC ile 55,4, 79 bin satırlık daha temiz GPT GEC ile 62,8. Veri kalitesi miktardan önemli.
+- Karar ya da değişiklik: Yok.
+- Sorun ya da açık soru:
+  - Dört ayrı model ya da kipsiz bir karışım, test setlerinin çelişen altın kapsamını (rapor 09, bölüm 3) çözmüyor.
+  - Test alanlarına benzeyen veri, o alanları "görülmüş" yapar; AS2'nin genelleme iddiası değişir.
+  - Film yorumu ve tweet kaynaklarında sızıntı riski yüksek.
+  - Önerilen dar sürüm: tek model, iki kip ("yalnızca kural hataları" ve "tam düzeltme"), uzun ve çok cümleli girdi. Bu yol Kapı B'yi açar ve ön kayıt (K33) ister.
+- Sıradaki adım: Kullanıcı seçecek: önce çıkarım tarafı (rapor 09) mı, yoksa kipli veri turunun planı mı.
+
+## 2026-12-09, görev 04 (sızıntı denetimi ve yön analizi, rapor 09)
+
+- Yapılan:
+  - Kullanıcının isteğiyle bağımsız bir sızıntı denetimi yapıldı. D2-v4'ün yedi eğitim dosyası, yedi doğrulama seti ve üç test seti karşılaştırıldı.
+    - Projedeki taramaya iki katman eklendi: Türkçe karakteri ASCII'ye katlayan tam eşleşme ve iki yönlü ortak kelime dizisi.
+  - D2'nin doğrulama hataları düzeltme sınıfına ve uzunluğa göre ayrıldı.
+  - Eğitim dosyalarının düzeltme profili çıkarıldı. Test altınlarının nasıl üretildiği makalelerden okundu.
+  - Doğrulamada, yeniden eğitim gerektirmeyen seçenekler denendi: Zemberek geçerlilik süzgeci, uzak değişim süzgeci, D2 ∩ D2-v4 uzlaşması ve üçlü oylama.
+  - Bulgular `docs/raporlar/09_sizinti_ve_yon_analizi.md` içinde.
+  - Kısa literatür taraması yapıldı. 05_KAYNAKLAR'a şunlar eklendi:
+    - Cetvel;
+    - Ersoy ve Yıldız'ın Tablo 4'ünden kalan sayılar;
+    - Kara vd.'nin Tablo 3'ündeki mGPT ve NMT sonuçları.
+
+    Bulabildiğimiz kadarıyla yaklaşık 2B'lik bir Türkçe decoder LLM'i QLoRA ile cümle düzeyinde GEC için eğitip üç test setinde ölçen yayımlanmış bir çalışma yok.
+  - Hiçbir model test setinde çalıştırılmadı; hiçbir karar değişmedi.
+- Ölçülen:
+  - **Sızıntı:** Eğitim ile test arasında tam, katlanmış ya da ortak dizi düzeyinde çakışma yok. Tek eşleşme, bir tweette de geçen 5 kelimelik genel bir kalıp.
+    - Doğrulama setlerinde 3 cümle (`oscar_dev_clean` 2, `edge_dev` 1) Türkçe karakter farkıyla GPT GEC eğitiminde var.
+    - `oscar_dev_clean`'deki bir satır bir OSCAR test satırıyla 8 kelime paylaşıyor.
+  - **D2'nin düşük precision'lı sınıfları:**
+    - Uzak sözcük değişimi: P 0,01–0,73, her sette zararlı.
+    - `oscar_dev`'de yakın yazım (P 0,22) ve noktalama ekleme (0 / 96). Altın bu türleri düzeltmediği için.
+  - **Uzunluk:** `oscar_dev` F0.5 0–10 tokende 76,1, 40 tokendan uzun satırda 62,3. Eğitimde 40 kelimeyi aşan örnek %0,7.
+  - **Altın kapsamı:**
+    - Film yorumlarını uzman yalnızca GECTurk hata türleri için etiketledi.
+    - OSCAR testi elle düzeltildi.
+    - `oscar_dev`, OSCAR GEC eğitim verisinden geliyor ve altını sözlükle otomatik üretilmiş, "kısmen doğru". OSCAR testi için yanlı bir vekil.
+  - **Benzetim, üç set ortalaması:**
+    - D2: 81,99.
+    - D2 + iki süzgeç: 83,59.
+    - D2 ∩ D2-v4 + iki süzgeç: 84,98. Dört sette de D2'den iyi; temiz altınlı setlerde +1,5 ile +2,6.
+    - Üçlü oybirliği + süzgeçler: 85,80, ama `gpt_dev` recall'u 85 → 73.
+  - **Tokenizer:** Mecellem, Qwen3 tokenizer'ını kullanıyor. Kelime başına 2,59 token; Türkçe karaktersiz yazımda 2,78.
+- Karar ya da değişiklik: Yok. Öneriler kullanıcının kararını bekliyor:
+  - K14 notu: süzgeçler emniyet kemerine girer.
+  - K25 notu: D2 ∩ D2-v4 uzlaşması.
+  - Kapı B'yi yeniden açmak: uzun girdi verisi ya da kapsam talimatı.
+- Sorun ya da açık soru:
+  - Ana model kararı (D2 ya da D2-v4) hâlâ kullanıcıda. D2 ∩ D2-v4 uzlaşması üçüncü bir seçenek.
+  - Emniyet kemeri ayarında `oscar_dev` tek başına kullanılmamalı.
+  - Benzetim sayıları yaklaşık; uygulanınca ERRANT-TR ile yeniden skorlanmalı.
+- Sıradaki adım: Kullanıcının seçtiği yön için ön kayıt yazmak. Ardından emniyet kemeri ve iki geçişli çıkarım; en son test setlerinde tek seferlik ölçüm.
+
+## 2026-12-07, görev 04 (D2-v4 koşusu ve K32 seçimi, rapor 08 bölüm 6)
+
+- Yapılan:
+  - Kullanıcı onayıyla iki commit (`f834281`, `efc7894`) ve push.
+  - Kaggle'a yüklemeler:
+    - `trgec-pilot-veri` veri setinin yeni sürümü;
+    - özel adaptör veri seti `trgec-adaptorler` (D1, D2).
+  - Kaggle çekirdeği sürüm 11. Önce D2-v4 eğitildi, sonra D2 ve D1 512 sınırıyla tahmin üretti. Toplam yaklaşık 5,5 saat.
+  - Çıktılar `outputs/kaggle/v4_kosu/` altına indirildi. D2-v4 adaptörü `repo/outputs/adapters/d2_v4__Mecellem-Qwen3-1.7B-TR` altında.
+  - Üç model ERRANT-TR ile skorlandı. Ayrıca:
+    - eşleştirilmiş bootstrap;
+    - GECTurk kural tablosu;
+    - `edge_dev` ve `edge_dev_v4` kategori tabloları;
+    - kayıpların okunması;
+    - altın hatalarına duyarlılık analizi.
+  - Kullanıcının elle denediği cümleler yerelde D2 ve D2-v4 ile çalıştırıldı.
+- Ölçülen (F0.5, D2 → D2-v4):
+  - `gecturk_dev_2k` 91,3 → 91,6.
+  - `gpt_dev` 88,5 → 87,8 (−0,7; −1,5 / +0,2).
+  - `oscar_dev` 66,2 → 66,2.
+  - `edge_dev` 89,2 → 88,4 (anlamlı değil).
+  - `edge_dev_v4` 85,1 → 93,2 (+8,1; +5,9 / +10,4).
+  - `rule_1` tam doğru %70,5 → %80,1 (3'e 17, p ≈ 0,003).
+  - Üç setin ortalaması: D2 82,00, D2-v4 81,87.
+  - Yerel denemede D2-v4, D2'nin kaçırdığı `Moğolistandadır`, `Oda beni seviyor` ve `oda bizimle geldi` cümlelerini düzeltti.
+- Karar ya da değişiklik:
+  - K32 kuralı uygulandı. Koşul 1 sağlandı, koşul 2 sağlanmadı (−0,13). **D2 ana model olarak kalıyor.**
+  - Kurala dokunulmadı.
+- Sorun ya da açık soru:
+  - Fark çok küçük ve yönü altın hatalarına bağlı. Eğitim hedef temizliği denetiminin işaretlediği 43 altın çıkarılınca D2-v4 +0,03 önde.
+  - Yalnızca D2-v4'ün değiştirdiği dokunulmaz ve hatasız cümlelerin çoğu aslında doğru düzeltme (`Putin'de → Putin de`, `Tabi → Tabii`).
+  - Kuralın sonucunu kabul etmek ya da sonuç sonrası bir notla değiştirmek kullanıcının kararı. Soruldu.
+- Sıradaki adım:
+  - Kullanıcının seçim kararı.
+  - Sonra emniyet kemeri eşiği ve iki geçişli çıkarım (ana model üzerinde, doğrulama setlerinde).
+  - Ardından test setlerinde tek seferlik değerlendirme: D1, D2 ve D2-v4.
+
 ## 2026-12-06 (akşam), görev 04 (ek uç durum kategorileri, K32 ek notu, rapor 08 bölüm 7)
 
 - Yapılan:

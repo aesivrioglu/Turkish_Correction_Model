@@ -21,6 +21,10 @@ scripts/evaluate.py ile skorlanır (ERRANT-TR yerelde kurulu).
     --run-suffix EK         tahmin koşusunun adına eklenir; eski tahminlerin üstüne yazılmaz (ör. __n512)
 Özet dosyasında her tahmin koşusu (model x talimat) ayrı bir kayıttır.
 
+İki kartta yan yana çalıştırma için (scripts/run_parallel.py, K34):
+    --summary DOSYA         özet bu dosyaya yazılır (varsayılan outputs/pilot_summary.json)
+    --no-pack               zip kurulmaz; birleştirmeyi ve zip'i run_parallel.py yapar
+
 Çıktı:  outputs/pilot_summary.json   her adayın durumu, süreleri, tepe belleği
         outputs/logs/<calisma>.log   her adayın tam günlüğü
         outputs/pilot_outputs.zip    tahminler, özetler ve günlükler (adaptör ağırlıkları hariç)
@@ -39,12 +43,11 @@ import os
 import subprocess
 import sys
 import time
-import zipfile
 from pathlib import Path
 
 from trgec.config import adapter_run_name, load_config, prediction_run_name, zero_shot_run_name
 from trgec.formats import MODE_CORRECT, MODE_LABEL
-from trgec.pilot import halve_batch, is_out_of_memory
+from trgec.pilot import halve_batch, is_out_of_memory, pack_outputs
 
 SMOKE_PREDICT_LIMIT = 4
 
@@ -108,18 +111,6 @@ def clean_model_cache(model_id: str) -> None:
             print(f"  önbellek temizlendi: {model_id} ({repo.size_on_disk / 1024**3:.1f} GB)")
 
 
-def pack_outputs(outputs: Path) -> Path:
-    """İndirilecek dosyaları tek zip'e koyar. Adaptör ağırlıkları dahil edilmez (pilotta gerekmez, büyüktür)."""
-    archive = outputs / "pilot_outputs.zip"
-    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
-        wanted = list((outputs / "predictions").rglob("*")) + list((outputs / "logs").rglob("*.log"))
-        wanted += list((outputs / "adapters").glob("*/run_meta.json")) + [outputs / "pilot_summary.json"]
-        for path in wanted:
-            if path.is_file():
-                bundle.write(path, path.relative_to(outputs).as_posix())
-    return archive
-
-
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -132,6 +123,8 @@ def main() -> None:
     parser.add_argument("--clean-cache", action="store_true", help="her adaydan sonra indirilen ağırlıkları sil (Kaggle'da disk için)")
     parser.add_argument("--adapter-from", help="eğitim yapma; adaptörü <klasör>/<koşu adı> altından al")
     parser.add_argument("--run-suffix", default="", help="tahmin koşusu adına eklenecek ek (ör. __n512)")
+    parser.add_argument("--summary", help="özet dosyası (varsayılan: outputs/pilot_summary.json)")
+    parser.add_argument("--no-pack", action="store_true", help="zip kurma (run_parallel.py birleştirip kendisi kurar)")
     args = parser.parse_args()
 
     config = load_config(args.config)
@@ -139,7 +132,8 @@ def main() -> None:
     eval_sets = config["pilot"]["eval_sets"]
     outputs = Path(config["paths"]["outputs"])
     (outputs / "logs").mkdir(parents=True, exist_ok=True)
-    summary_path = outputs / "pilot_summary.json"
+    summary_path = Path(args.summary) if args.summary else outputs / "pilot_summary.json"
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
 
     env = dict(os.environ)
     env["PYTHONUTF8"] = "1"
@@ -210,7 +204,7 @@ def main() -> None:
         if args.clean_cache:
             clean_model_cache(model_id)
 
-    archive = pack_outputs(outputs)
+    archive = None if args.no_pack else pack_outputs(outputs, summary_path, outputs / "pilot_outputs.zip")
     print("\n===== özet =====")
     for entry in new_entries:
         predicted = sum(1 for result in entry["predict"].values() if result["ok"])
@@ -219,7 +213,8 @@ def main() -> None:
             f"{entry['run']}: {training} | tahmin {predicted}/{len(eval_sets)} set | grup {entry.get('batch_size')} x {entry.get('grad_accum')} | "
             f"sn/adım {entry.get('seconds_per_step')} | tepe bellek {entry.get('peak_gpu_memory_gb')} GB"
         )
-    print(f"\nindirilecek dosya: {archive}")
+    if archive is not None:
+        print(f"\nindirilecek dosya: {archive}")
     if not all(entry["zero_shot"] or entry["train_ok"] for entry in new_entries):
         raise SystemExit(1)
 

@@ -152,6 +152,11 @@ training:
   smoke_model: ufakai/ufakzeka-1    # yerel duman testinde kullanılan en küçük aday (0,18B; 365 MB)
   load_in_4bit: true
   fp16: true                        # T4 bf16 desteklemez; pilotta NaN kayıp izlenir
+  eval_loss:                        # K34 (2026-12-11): eğitim sırasında validation loss; yalnızca izleme, seçimde kullanılmaz
+    sets: []                        # boş: kapalı (D1, D2 ve D2-v4 böyle eğitildi)
+    per_set: 200                    # her setten seçilen örnek
+    seed: 42                        # seçim koşunun seed'inden bağımsız: seed tekrarı aynı örneklerde ölçülür
+    steps: 400                      # kaç adımda bir hesaplanır; ayrıca eğitimden önce bir kez
 
 inference:
   max_new_tokens: 512               # üst sınır; açgözlü kod çözme. 2026-12-04: 256 → 512, max_len ile aynı (K20 notu, rapor 07 bölüm 6)

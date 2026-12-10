@@ -41,3 +41,29 @@ def test_paired_bootstrap_identical_systems_have_zero_diff():
     counts = [(1, 0, 0)] * 50 + [(0, 1, 1)] * 50
     result = paired_bootstrap(counts, counts, n_boot=100, seed=1)
     assert result["diff"] == 0.0 and result["low"] == 0.0 and result["high"] == 0.0
+
+
+def test_paired_bootstrap_mean_matches_single_set_and_averages_sets():
+    from trgec.bootstrap import paired_bootstrap_mean
+
+    better = [(2, 0, 0)] * 30 + [(1, 1, 1)] * 10
+    worse = [(1, 1, 1)] * 30 + [(1, 1, 1)] * 10
+    single = paired_bootstrap(better, worse, n_boot=200, seed=7)
+    mean = paired_bootstrap_mean([(better, worse)], n_boot=200, seed=7)
+    # Tek setle aynı rastgele çekimler: sonuç birebir aynı.
+    for key in ("diff", "low", "high", "p_a_not_better"):
+        assert mean[key] == pytest.approx(single[key])
+    # İki set: fark setlerin farklarının eşit ağırlıklı ortalaması.
+    same = [(1, 0, 1)] * 20
+    two = paired_bootstrap_mean([(better, worse), (same, same)], n_boot=200, seed=7)
+    assert two["diff"] == pytest.approx(single["diff"] / 2)
+    assert two["low"] > 0  # açık kazanan, ikinci sette fark yok
+
+
+def test_paired_bootstrap_mean_rejects_misaligned_sets():
+    from trgec.bootstrap import paired_bootstrap_mean
+
+    with pytest.raises(ValueError):
+        paired_bootstrap_mean([([(1, 0, 0)], [(1, 0, 0), (0, 0, 1)])])
+    with pytest.raises(ValueError):
+        paired_bootstrap_mean([])

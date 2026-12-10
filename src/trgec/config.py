@@ -32,11 +32,13 @@ def load_config(path: str | Path) -> dict[str, Any]:
 
 
 def adapter_run_name(run_name: str, model_id: str, smoke: bool = False) -> str:
-    """Bir eğitim koşusunun klasör adı: '<çalışma>__<model>' (duman testinde 'smoke__<model>').
+    """Bir eğitim koşusunun klasör adı: '<çalışma>__<model>' (duman testinde 'smoke_<çalışma>__<model>').
 
-    train.py adaptörü bu adla yazar; run_pilot.py ve predict.py aynı adla bulur.
+    train.py adaptörü bu adla yazar; run_pilot.py ve predict.py aynı adla bulur. Duman testi
+    öneki gerçek çıktıların üstüne yazılmasını önler; çalışma adı ise yan yana çalışan iki
+    duman testinin (scripts/run_parallel.py) aynı klasöre yazmasını önler.
     """
-    return f"{'smoke' if smoke else run_name}__{model_id.split('/')[-1]}"
+    return f"{'smoke_' if smoke else ''}{run_name}__{model_id.split('/')[-1]}"
 
 
 def zero_shot_run_name(model_id: str, smoke: bool = False) -> str:
