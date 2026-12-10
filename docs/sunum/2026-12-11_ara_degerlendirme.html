@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>NevAI: ara değerlendirme özeti (11 Aralık 2026)</title>
+<style>
+@page { size: A4; margin: 0; }
+.page { width: 210mm; height: 296.6mm; padding: 13mm 15mm 0; position: relative; overflow: hidden; break-after: page; background: #fff; }
+.page:last-child { break-after: auto; }
+.pin { height: 270mm; }
+.pfoot { position: absolute; left: 15mm; right: 15mm; bottom: 6.5mm; display: flex; justify-content: space-between;
+  font-size: 7.5pt; color: #5c5c5c; border-top: 0.5pt solid #d6d6d6; padding-top: 3pt; }
+* { box-sizing: border-box; }
+html { font-family: "Segoe UI", Arial, sans-serif; font-size: 9.3pt; line-height: 1.38; color: #191919;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; }
+h1 { font-size: 21pt; line-height: 1.15; margin: 0 0 3pt; font-weight: 650; letter-spacing: -0.2pt; }
+.lede { font-size: 10.5pt; color: #5c5c5c; margin: 0 0 10pt; }
+h2 { font-size: 12.5pt; margin: 11pt 0 5pt; padding-top: 5pt; border-top: 1.5pt solid #191919; font-weight: 650;
+  break-after: avoid; }
+h2 .no { color: #257de0; margin-right: 5pt; }
+h3 { font-size: 9.6pt; margin: 7pt 0 3pt; font-weight: 650; break-after: avoid; }
+p { margin: 0 0 5pt; }
+ul, ol { margin: 0 0 5pt; padding-left: 14pt; }
+li { margin: 0 0 2.5pt; }
+table { border-collapse: collapse; width: 100%; font-size: 8.5pt; margin: 3pt 0 6pt; break-inside: avoid; }
+th { text-align: left; font-weight: 650; border-bottom: 1pt solid #191919; padding: 3pt 5pt 3pt 0; vertical-align: bottom; }
+td { border-bottom: 0.5pt solid #d6d6d6; padding: 3pt 5pt 3pt 0; vertical-align: top; }
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-right: 8pt; }
+tr.total td { border-top: 1pt solid #191919; border-bottom: none; font-weight: 650; }
+tr.ours td { background: #eef5fd; font-weight: 650; }
+tr.ours td:first-child, tr.chosen td:first-child { padding-left: 5pt; }
+tr.chosen td { background: #eef5fd; }
+.sub { color: #5c5c5c; font-size: 8pt; font-weight: 400; }
+.tag { display: inline-block; font-size: 7.2pt; font-weight: 650; color: #1757ac; border: 0.75pt solid #1757ac;
+  border-radius: 3pt; padding: 0 3pt; margin-left: 3pt; vertical-align: 1pt; }
+.note { font-size: 8.2pt; color: #5c5c5c; margin: 2pt 0 6pt; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7pt; margin: 8pt 0 9pt; }
+.tile { border: 0.75pt solid #d6d6d6; border-radius: 5pt; padding: 6pt 8pt 7pt; }
+.tile .k { font-size: 8pt; color: #5c5c5c; }
+.tile .v { font-size: 15pt; font-weight: 650; line-height: 1.2; margin-top: 1pt; }
+.tile .s { font-size: 7.8pt; color: #5c5c5c; margin-top: 1pt; }
+.glance { background: #f5f5f3; border-radius: 5pt; padding: 7pt 10pt 4pt; margin: 0 0 4pt; }
+.glance li { margin-bottom: 3pt; }
+.box { border-left: 3pt solid #257de0; background: #eef5fd; padding: 6pt 10pt 3pt; margin: 4pt 0 7pt; break-inside: avoid; }
+.box.warn { border-left-color: #191919; background: #f5f5f3; }
+figure { margin: 5pt 0 6pt; break-inside: avoid; }
+figcaption { font-size: 8.6pt; font-weight: 650; margin-bottom: 3pt; }
+figcaption .sub { font-weight: 400; }
+.barcell { width: 23%; }
+.barcell .val { display: inline-block; width: 26pt; }
+.track { display: inline-block; width: calc(100% - 34pt); height: 6pt; background: #efefef; border-radius: 2pt;
+  vertical-align: middle; margin-left: 4pt; overflow: hidden; }
+.bar { display: block; height: 6pt; border-radius: 0 2pt 2pt 0; }
+table.tight td { padding-top: 2.4pt; padding-bottom: 2.4pt; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14pt; }
+.pin > h2:first-child { margin-top: 0; }
+.ex td { font-size: 8.6pt; }
+.ex .w { color: #5c5c5c; }
+code { font-family: Consolas, "Courier New", monospace; font-size: 8.4pt; }
+.foot { font-size: 7.8pt; color: #5c5c5c; margin-top: 8pt; border-top: 0.5pt solid #d6d6d6; padding-top: 4pt; }
+</style>
+</head>
+<body>
+<section class="page"><div class="pin">
+<h1>NevAI: Türkçe yazım ve dilbilgisi düzeltici</h1>
+<p class="lede">Bitirme projesi · ara değerlendirme özeti · 11 Aralık 2026</p>
+
+<div class="tiles">
+  <div class="tile"><div class="k">Plandaki yer</div><div class="v">4. hafta / 8</div><div class="s">16 Kasım 2026 – 10 Ocak 2027</div></div>
+  <div class="tile"><div class="k">Denenen aday model</div><div class="v">8</div><div class="s">0,18–2,4 milyar parametre</div></div>
+  <div class="tile"><div class="k">Ana model</div><div class="v">NevAI-v1</div><div class="s">Mecellem-Qwen3-1.7B-TR + QLoRA</div></div>
+  <div class="tile"><div class="k">Eğitim verisi</div><div class="v">73.863</div><div class="s">cümle çifti (hatalı → doğru)</div></div>
+</div>
+
+<div class="glance">
+<ul>
+  <li><b>Ne yapıyoruz:</b> Türkçe yazım ve dilbilgisi hatalarını, uç durumlar (edge case) dahil, düzelten hafif bir model. Açık bir dil modeline ücretsiz Kaggle T4 ekran kartında QLoRA ile fine-tuning yapılıyor.</li>
+  <li><b>Neredeyiz:</b> Değerlendirme hattı doğrulandı, sekiz aday denendi, ana model seçildi, üç tam eğitim yapıldı. Test değerlendirmesinden önceki son iyileştirme adımındayız.</li>
+  <li><b>Sonuç (validation setleri, F0.5):</b> kural hatalarında 91,6; organik yazım hatalarında 87,8; uç durumlarda 88,4 ve 93,2; gürültülü web metninde 66,2.</li>
+  <li><b>Hedefe uzaklık:</b> henüz ölçülmedi. Hedef sayılar üç test setine ait ve bu setler, sonuca göre ayar yapılmasın diye, yalnızca en sonda ve bir kez açılacak (bölüm 7).</li>
+  <li><b>Sıradaki:</b> küçük bir hyperparameter denemesi ve veri temizliği kararı, ardından test setlerinde tek seferlik ölçüm, model boyutu ve quantization kıyasları, demo ve rapor.</li>
+</ul>
+</div>
+
+<h2><span class="no">1</span>Proje ve hedef</h2>
+<p>Amaç, Türkçe metindeki yazım ve dilbilgisi hatalarını bulup düzelten <b>hafif ve iyi genellenen</b> bir model ile web demosu geliştirmek. Model yalnızca düzeltilmiş cümleyi üretir. "Hafif" büyük dil modellerine göredir: yaklaşık 0,2–2,4 milyar parametreli açık modeller, 4-bit quantization ve LoRA ile ücretsiz bir T4'te eğitilir. "İyi genellenen" ise ölçülerek söylenir: model, eğitimde hiç görmediği alanlardan üç gerçek test setinde sınanır.</p>
+<ul>
+  <li><b>Araştırma sorusu 1 (performans ve verimlilik):</b> Bu yolla eğitilen hafif modeller üç gerçek test setinde 2023 etiketleyicisine ve 2024 mT5 modeline F0.5 cinsinden ne kadar yaklaşıyor ya da onları geçiyor; model küçüldükçe ne kaybediliyor?</li>
+  <li><b>Araştırma sorusu 2 (veri ve genellenebilirlik):</b> Sentetik veriye organik yazım hatalarını ve keşif fazındaki teknikleri eklemek, görülmemiş alanlara geçişi nasıl etkiliyor; hangi kurallarda yine de yetmiyor?</li>
+</ul>
+
+<h3>Yayımlanmış modeller ve hedef sayılar (F0.5, üç test seti)</h3>
+<table>
+  <tr><th>Model</th><th class="num">Film yorumları</th><th class="num">OSCAR GEC test</th><th class="num">Tweetler</th></tr>
+  <tr><td>GECTurk etiketleyicisi (Kara vd., 2023)</td><td class="num"><b>84,2</b></td><td class="num">14,7</td><td class="num">44,5</td></tr>
+  <tr><td>mT5, OSCAR GEC verisiyle (Ersoy ve Yıldız, 2024)</td><td class="num">28,1</td><td class="num">55,4</td><td class="num"><b>79,0</b></td></tr>
+  <tr><td>mT5, GPT GEC verisiyle (aynı çalışma)</td><td class="num">37,6</td><td class="num"><b>62,8</b></td><td class="num">75,8</td></tr>
+  <tr><td>Aynı mT5 (OSCAR GEC), bizim değerlendirme hattımızla yeniden ölçüldü</td><td class="num">28,8</td><td class="num">55,1</td><td class="num">78,5</td></tr>
+  <tr class="ours"><td>Hedefimiz (tek modelle, üç sette birden)</td><td class="num">≥ 84,2</td><td class="num">≈ 55,4 (2. referans 62,8)</td><td class="num">≈ 79,0</td></tr>
+</table>
+<p class="note">Kalın: o setteki en iyi yayımlanmış skor. Hiçbir yayımlanmış model üç sette birden iyi değil: etiketleyici 25 kurala sıkışıyor, mT5 kural hatalarını kaçırıyor. Projenin ana iddiası üç sette dengeli tek bir model. İki temel model bizimkinden küçük (etiketleyici yaklaşık 110 milyon, mT5 582 milyon parametre); "öncekilerden hafif" iddiamız yok.<br>
+F0.5, precision ile recall'u birleştirir ve precision'a daha çok ağırlık verir: yanlış bir düzeltme, kaçırılan bir hatadan daha pahalı sayılır. Film yorumlarında etiketleyicinin skoru M2 scorer ile, öbür sayılar ERRANT-TR ile hesaplanmış; her sette o setin yayımlanmış aracını kullanıyoruz.<br>
+Öbür ölçütler: hatasız cümlede gereksiz değişiklik %5'in altında; verimlilik tablosu (parametre, bellek, süre, hız); görülmemiş alanda iki ek ölçüm.</p>
+</div><div class="pfoot"><span>NevAI · bitirme projesi ara değerlendirme özeti · 11 Aralık 2026</span><span>1 / 5</span></div></section>
+<section class="page"><div class="pin">
+<h2><span class="no">2</span>Şu ana kadar yapılanlar</h2>
+<table>
+  <tr><th style="width:11%">Tarih</th><th style="width:47%">Adım</th><th>Sonuç</th></tr>
+  <tr><td>16–22 Kas</td><td><b>Kurulum ve veri.</b> GECTurk, OSCAR GEC ve tweet setleri ortak biçime çevrildi; lisanslar ve kimlikler doğrulandı; veri sızıntısı (data leakage) taraması yapıldı.</td><td>Eğitim ile test arasında ortak cümle yok.</td></tr>
+  <tr><td>23–24 Kas</td><td><b>Değerlendirme hattı.</b> Yayımlanmış mT5 modeli üç test setinde yeniden çalıştırıldı. Kural: yayımlanmış skor tutmadan eğitim yok.</td><td>Üç skor da 1 puanın içinde üretildi (tablo, 4. satır). Cetvel doğru kurulmuş.</td></tr>
+  <tr><td>24–25 Kas</td><td><b>Model seçimi.</b> Sekiz aday 2.000 örnekle, en iyi ikisi 6.000 örnekle kısa eğitimden geçti.</td><td>Mecellem seçildi (1 Aralık).</td></tr>
+  <tr><td>1–4 Ara</td><td><b>Veri kalitesi ve uç durumlar.</b> OSCAR GEC hedeflerinin kirli olduğu ölçüldü, organik kaynak GPT GEC oldu. Hedefler TDK yazım kılavuzuna göre normalleştirildi. Kurala dayalı uç durum verisi üretildi. Beş kısa deneme yapıldı.</td><td>Model, veri ve eğitim ayarları donduruldu (4 Aralık).</td></tr>
+  <tr><td>4 Ara</td><td><b>İki tam eğitim.</b> D1: yalnızca sentetik veri. D2: sentetik + organik veri.</td><td>D2 organik sette +4,7, uç durumda +2,4 puan; kural hatalarında fark yok.</td></tr>
+  <tr><td>6–7 Ara</td><td><b>Hedefli veri turu (D2-v4).</b> de/da ek seti, yardımcı fiil kategorisi, yedi yeni uç durum kategorisi, hedef temizliği.</td><td>Yeni kategorilerde +8,1 puan; bağlaç de/da'da tam doğru cümle %70,5 → %80,1.</td></tr>
+  <tr><td>9–10 Ara</td><td><b>Denetim ve çıkarım tarafı.</b> Bağımsız sızıntı denetimi; çıkarım sonrası süzgeçler ve emniyet kemeri; ana model kararı.</td><td>Sızıntı yok. Ana model D2-v4, adı NevAI-v1.</td></tr>
+</table>
+
+<h2><span class="no">3</span>Denenen modeller</h2>
+<p>Sekiz açık model aynı 2.000 örnekle, aynı ayarlarla (1 epoch, QLoRA) eğitildi ve aynı validation setlerinde ölçüldü. Seçim zero-shot değerlendirmeyle değil, bu kısa eğitimle yapıldı.</p>
+<table>
+  <tr><th>Model</th><th class="num">Parametre (milyar)</th><th class="num" style="text-align:left">F0.5, kural hataları</th><th class="num" style="text-align:left">F0.5, organik web metni</th></tr>
+  <tr class="chosen"><td><b>Mecellem-Qwen3-1.7B-TR</b> <span class="tag">seçildi</span><br><span class='sub'>newmindai · Qwen3 tabanı + Türkçe sürekli ön eğitim</span></td><td class='num'>2,03</td><td class="num barcell"><span class="val">79,5</span><span class="track"><span class="bar" style="width:79.5%;background:#257de0"></span></span></td><td class="num barcell"><span class="val">74,2</span><span class="track"><span class="bar" style="width:74.2%;background:#257de0"></span></span></td></tr>
+<tr><td><b>Kumru-2B</b><br><span class='sub'>vngrs · sıfırdan Türkçe</span></td><td class='num'>2,38</td><td class="num barcell"><span class="val">72,7</span><span class="track"><span class="bar" style="width:72.7%;background:#9aa3ad"></span></span></td><td class="num barcell"><span class="val">72,9</span><span class="track"><span class="bar" style="width:72.9%;background:#9aa3ad"></span></span></td></tr>
+<tr><td><b>turkish-gpt2-large-750m</b><br><span class='sub'>ytu-ce-cosmos · Türkçe, GPT-2 mimarisi</span></td><td class='num'>0,77</td><td class="num barcell"><span class="val">66,2</span><span class="track"><span class="bar" style="width:66.2%;background:#9aa3ad"></span></span></td><td class="num barcell"><span class="val">69,9</span><span class="track"><span class="bar" style="width:69.9%;background:#9aa3ad"></span></span></td></tr>
+<tr><td><b>EuroLLM-1.7B-Instruct</b><br><span class='sub'>utter-project · çok dilli</span></td><td class='num'>1,66</td><td class="num barcell"><span class="val">64,6</span><span class="track"><span class="bar" style="width:64.6%;background:#9aa3ad"></span></span></td><td class="num barcell"><span class="val">66,5</span><span class="track"><span class="bar" style="width:66.5%;background:#9aa3ad"></span></span></td></tr>
+<tr><td><b>Qwen3-1.7B</b><br><span class='sub'>Qwen · çok dilli; Mecellem'in tabanı</span></td><td class='num'>2,03</td><td class="num barcell"><span class="val">61,2</span><span class="track"><span class="bar" style="width:61.2%;background:#9aa3ad"></span></span></td><td class="num barcell"><span class="val">61,5</span><span class="track"><span class="bar" style="width:61.5%;background:#9aa3ad"></span></span></td></tr>
+<tr><td><b>Qwen3-0.6B</b><br><span class='sub'>Qwen · çok dilli, küçük</span></td><td class='num'>0,75</td><td class="num barcell"><span class="val">49,4</span><span class="track"><span class="bar" style="width:49.4%;background:#9aa3ad"></span></span></td><td class="num barcell"><span class="val">46,9</span><span class="track"><span class="bar" style="width:46.9%;background:#9aa3ad"></span></span></td></tr>
+<tr><td><b>ufakzeka-1</b><br><span class='sub'>ufakai · çok küçük (alt sınır)</span></td><td class='num'>0,18</td><td class="num barcell"><span class="val">19,5</span><span class="track"><span class="bar" style="width:19.5%;background:#9aa3ad"></span></span></td><td class="num barcell"><span class="val">39,2</span><span class="track"><span class="bar" style="width:39.2%;background:#9aa3ad"></span></span></td></tr>
+<tr><td><b>kanarya-2b</b><br><span class='sub'>asafaya · sıfırdan Türkçe</span></td><td class='num'>2,06</td><td colspan='2' class='sub'>eğitilemedi: 16 bit hesapta (fp16) training loss NaN oldu</td></tr>
+</table>
+<p class="note">Parametre sayısı model kartındaki değerdir. Mecellem'de eğitim kaydındaki toplam 1,74 milyar: çıktı katmanı gömme katmanıyla ortak olduğu için bir kez sayılıyor. Skorlar <code>gecturk_dev_2k</code> ve <code>oscar_dev</code> setlerinden; çubuklar 0–100 ölçeğinde.</p>
+<ul>
+  <li><b>İkinci aşama (6.000 örnek):</b> Mecellem 88,7 ve 79,1; Kumru 80,2 ve 77,1. Kural hatalarında güven aralıkları ayrışıyor.</li>
+  <li><b>Fine-tuning olmadan:</b> Mecellem 7,7 ve 21,5; Kumru 36,9 ve 44,5. Sonuç bütünüyle bu projedeki eğitimden geliyor.</li>
+  <li><b>Türkçe ön eğitimin etkisi:</b> Mecellem, aynı mimarideki Qwen3-1.7B'den 13–18 puan önde. <b>Boyutun etkisi:</b> Qwen3-1.7B'den 0.6B'ye inince 12–15 puan kayıp (birinci araştırma sorusunun ilk işareti).</li>
+</ul>
+</div><div class="pfoot"><span>NevAI · bitirme projesi ara değerlendirme özeti · 11 Aralık 2026</span><span>2 / 5</span></div></section>
+<section class="page"><div class="pin">
+<h2><span class="no">4</span>Eğitim verisi</h2>
+<table>
+  <tr><th>Kaynak</th><th>Tür</th><th class="num">D1</th><th class="num">D2</th><th class="num">NevAI-v1 (D2-v4)</th></tr>
+  <tr><td>GECTurk (25 TDK kuralı; yarısı hatasız cümle)</td><td>sentetik kural hatası</td><td class="num">24.000</td><td class="num">24.000</td><td class="num">24.000</td></tr>
+  <tr><td>Uç durum verisi, haber cümlelerinde</td><td>kendi ürettiğimiz, kurala dayalı</td><td class="num">11.143</td><td class="num">11.143</td><td class="num">11.143</td></tr>
+  <tr><td>Uç durum verisi, organik cümlelerde</td><td>kendi ürettiğimiz, kurala dayalı</td><td class="num">–</td><td class="num">4.758</td><td class="num">4.758</td></tr>
+  <tr><td>GPT GEC (süzülmüş)</td><td>organik yazım hatası</td><td class="num">–</td><td class="num">18.000</td><td class="num">18.000</td></tr>
+  <tr><td>Organik hatasız cümleler</td><td>dokunulmaması gereken</td><td class="num">–</td><td class="num">6.000</td><td class="num">6.000</td></tr>
+  <tr><td>de/da ek seti (GECTurk)</td><td>hedefli ek</td><td class="num">–</td><td class="num">–</td><td class="num">4.399</td></tr>
+  <tr><td>Yeni uç durum kategorileri</td><td>hedefli ek</td><td class="num">–</td><td class="num">–</td><td class="num">5.802</td></tr>
+  <tr><td>Hedefinde yazım yanlışı bulunan örnekler</td><td>temizlik</td><td class="num">–</td><td class="num">–</td><td class="num">−239</td></tr>
+  <tr class="total"><td>Toplam</td><td></td><td class="num">35.143</td><td class="num">63.901</td><td class="num">73.863</td></tr>
+</table>
+<ul>
+  <li><b>Organik kaynak değişti:</b> OSCAR GEC hedeflerinin %42–50'sinde hata izi bulundu (GECTurk'te %2–4, GPT GEC'te %15). Kirli hedef modele yanlışı doğru diye öğretir; organik veri GPT GEC'ten süzülerek alındı.</li>
+  <li><b>Uç durum verisi:</b> temiz cümleye kurala göre hata eklenir, yani doğru cevap kesindir. 25 kategori: kesme işareti, de/da, ki, soru eki, büyük harf, bitişik/ayrı yazım, Türkçe karakter, klavye hatası, cümle sınırı, konuşma dili, sosyal medya kısaltması ve benzerleri. Her kategoride dokunulmaması gereken doğru örnekler de var (<i>evdeki</i>, <i>bu oda</i>).</li>
+  <li><b>Hedefler ve ayrım:</b> bütün eğitim hedefleri TDK yazım kılavuzuna göre normalleştirildi (<i>herşey</i>, <i>2023'de</i>). Validation setleri eğitimden ayrı; test setleri hiçbir kararda kullanılmadı.</li>
+</ul>
+
+<h2><span class="no">5</span>Eğitim ayarları (hyperparameter'lar)</h2>
+<table class="tight">
+  <tr><th style="width:24%">Ayar</th><th style="width:38%">Değer</th><th>Ne işe yarar</th></tr>
+  <tr><td>Taban model</td><td>Mecellem-Qwen3-1.7B-TR, 1,74 milyar parametre</td><td>Türkçe ön eğitimli açık model; dondurulur</td></tr>
+  <tr><td>Yöntem</td><td>QLoRA: 4-bit quantization (NF4) + LoRA</td><td>Belleğe sığar; yalnızca ek matrisler eğitilir</td></tr>
+  <tr><td>LoRA rank / alpha / dropout</td><td>16 / 32 / 0,05; bütün doğrusal katmanlar</td><td>Eğitilen parametre 17,4 milyon (%1,0)</td></tr>
+  <tr><td>learning rate</td><td>2e-4; %3 warmup, sonra doğrusal iniş</td><td>Her adımda ağırlıkların ne kadar değişeceği</td></tr>
+  <tr><td>batch size</td><td>2 × 8 gradient accumulation = etkin 16</td><td>Küçük parçalar belleği korur</td></tr>
+  <tr><td>epoch</td><td>1 (4.617 adım)</td><td>Her örnek bir kez görülür; ezber riski düşük</td></tr>
+  <tr><td>En uzun örnek (<code>max_len</code>)</td><td>512 token</td><td>Daha uzunu elenir (73.863 örnekten 6'sı)</td></tr>
+  <tr><td>Optimizer</td><td>AdamW, weight decay 0; gradient clipping 1,0</td><td>Kırpma, kötü bir batch'in etkisini sınırlar</td></tr>
+  <tr><td>Hesap</td><td>fp16 (16 bit); seed 42</td><td>Hız ve bellek; koşu yeniden üretilebilir</td></tr>
+  <tr><td>Donanım ve süre</td><td>Kaggle T4 (ücretsiz); 4,2 saat; 8,7 GB bellek</td><td>Verimlilik iddiasının dayanağı</td></tr>
+  <tr><td>Çıkarım</td><td>greedy decoding; en çok 2 × girdi + 64 token</td><td>Rastgelelik yok; tavan 512 token</td></tr>
+</table>
+<figure>
+  <figcaption>NevAI-v1 eğitimi: training loss <span class="sub">(logaritmik eksen; 230 kayıt)</span></figcaption>
+  <svg viewBox="0 0 680 150" width="100%" role="img" aria-label="NevAI-v1 eğitiminde training loss">
+<line x1="44" y1="126.0" x2="584" y2="126.0" stroke="#e3e3e3" stroke-width="1"/>
+<text x="38" y="129.2" font-size="9.5" fill="#5c5c5c" text-anchor="end">0,02</text>
+<line x1="44" y1="98.8" x2="584" y2="98.8" stroke="#e3e3e3" stroke-width="1"/>
+<text x="38" y="102.0" font-size="9.5" fill="#5c5c5c" text-anchor="end">0,05</text>
+<line x1="44" y1="78.3" x2="584" y2="78.3" stroke="#e3e3e3" stroke-width="1"/>
+<text x="38" y="81.5" font-size="9.5" fill="#5c5c5c" text-anchor="end">0,1</text>
+<line x1="44" y1="57.7" x2="584" y2="57.7" stroke="#e3e3e3" stroke-width="1"/>
+<text x="38" y="60.9" font-size="9.5" fill="#5c5c5c" text-anchor="end">0,2</text>
+<line x1="44" y1="30.6" x2="584" y2="30.6" stroke="#e3e3e3" stroke-width="1"/>
+<text x="38" y="33.8" font-size="9.5" fill="#5c5c5c" text-anchor="end">0,5</text>
+<line x1="44" y1="10.0" x2="584" y2="10.0" stroke="#e3e3e3" stroke-width="1"/>
+<text x="38" y="13.2" font-size="9.5" fill="#5c5c5c" text-anchor="end">1,0</text>
+<text x="44.0" y="142" font-size="9.5" fill="#5c5c5c" text-anchor="middle">0</text>
+<text x="161.0" y="142" font-size="9.5" fill="#5c5c5c" text-anchor="middle">1.000</text>
+<text x="277.9" y="142" font-size="9.5" fill="#5c5c5c" text-anchor="middle">2.000</text>
+<text x="394.9" y="142" font-size="9.5" fill="#5c5c5c" text-anchor="middle">3.000</text>
+<text x="511.8" y="142" font-size="9.5" fill="#5c5c5c" text-anchor="middle">4.000</text>
+<text x="584" y="142" font-size="9.5" fill="#5c5c5c" text-anchor="end">adım (4.617)</text>
+<polyline points="46.3,18.8 48.7,40.5 51.0,85.5 53.4,87.3 55.7,86.2 58.0,99.4 60.4,95.8 62.7,97.7 65.1,95.0 67.4,95.4 69.7,104.6 72.1,99.5 74.4,102.8 76.7,93.7 79.1,97.1 81.4,109.4 83.8,95.9 86.1,105.2 88.4,99.2 90.8,96.3 93.1,101.7 95.5,98.3 97.8,118.1 100.1,96.7 102.5,100.6 104.8,99.6 107.2,98.1 109.5,104.9 111.8,103.2 114.2,105.2 116.5,115.4 118.9,97.1 121.2,117.2 123.5,102.4 125.9,97.3 128.2,106.8 130.5,100.6 132.9,109.0 135.2,106.4 137.6,99.3 139.9,109.2 142.2,104.8 144.6,105.3 146.9,103.0 149.3,103.4 151.6,113.3 153.9,107.0 156.3,112.6 158.6,99.6 161.0,105.5 163.3,110.6 165.6,103.3 168.0,105.3 170.3,106.6 172.7,101.2 175.0,114.6 177.3,103.7 179.7,106.0 182.0,107.9 184.4,106.4 186.7,111.9 189.0,101.4 191.4,105.3 193.7,109.7 196.0,104.5 198.4,115.5 200.7,105.2 203.1,114.1 205.4,102.8 207.7,104.8 210.1,118.1 212.4,109.4 214.8,114.6 217.1,103.5 219.4,104.2 221.8,116.3 224.1,100.1 226.5,112.0 228.8,109.9 231.1,106.7 233.5,114.3 235.8,111.0 238.2,107.7 240.5,103.0 242.8,111.6 245.2,113.7 247.5,110.5 249.8,118.1 252.2,106.1 254.5,109.8 256.9,112.0 259.2,98.9 261.5,116.1 263.9,104.2 266.2,103.4 268.6,117.0 270.9,108.5 273.2,105.1 275.6,108.4 277.9,101.6 280.3,114.5 282.6,105.4 284.9,112.1 287.3,105.0 289.6,98.0 292.0,119.8 294.3,107.2 296.6,112.3 299.0,109.4 301.3,101.2 303.6,117.8 306.0,109.6 308.3,115.8 310.7,107.4 313.0,107.9 315.3,118.2 317.7,107.9 320.0,116.0 322.4,102.9 324.7,103.3 327.0,113.7 329.4,107.5 331.7,125.1 334.1,105.3 336.4,111.2 338.7,117.2 341.1,109.3 343.4,119.1 345.8,108.4 348.1,112.1 350.4,119.0 352.8,103.9 355.1,114.3 357.5,110.9 359.8,101.4 362.1,120.5 364.5,105.2 366.8,120.2 369.1,107.3 371.5,107.8 373.8,121.5 376.2,106.7 378.5,114.0 380.8,107.7 383.2,114.8 385.5,126.0 387.9,114.1 390.2,126.0 392.5,104.5 394.9,113.5 397.2,119.7 399.6,105.4 401.9,114.4 404.2,107.7 406.6,117.7 408.9,119.6 411.3,117.4 413.6,118.2 415.9,105.9 418.3,109.5 420.6,117.7 422.9,113.7 425.3,115.6 427.6,107.4 430.0,116.5 432.3,123.6 434.6,106.7 437.0,123.2 439.3,112.6 441.7,115.6 444.0,114.9 446.3,104.2 448.7,116.3 451.0,104.7 453.4,107.6 455.7,115.5 458.0,109.4 460.4,126.0 462.7,112.9 465.1,109.4 467.4,116.6 469.7,109.5 472.1,117.7 474.4,104.6 476.7,108.7 479.1,126.0 481.4,115.2 483.8,118.9 486.1,112.3 488.4,107.9 490.8,119.5 493.1,111.9 495.5,121.8 497.8,111.7 500.1,106.8 502.5,114.3 504.8,107.4 507.2,108.6 509.5,110.9 511.8,109.3 514.2,119.3 516.5,104.1 518.9,114.3 521.2,113.1 523.5,111.4 525.9,117.1 528.2,109.2 530.5,116.9 532.9,110.7 535.2,115.1 537.6,113.3 539.9,114.4 542.2,114.1 544.6,110.1 546.9,102.8 549.3,120.2 551.6,109.2 553.9,118.0 556.3,114.1 558.6,120.6 561.0,122.6 563.3,108.7 565.6,125.7 568.0,105.3 570.3,111.9 572.7,119.2 575.0,113.9 577.3,118.4 579.7,120.0 582.0,115.0" fill="none" stroke="#b9b9b9" stroke-width="1" stroke-linejoin="round"/>
+<polyline points="46.3,18.8 48.7,27.7 51.0,37.7 53.4,44.4 55.7,49.3 58.0,53.6 60.4,57.0 62.7,59.9 65.1,62.3 67.4,64.4 69.7,81.5 72.1,94.0 74.4,95.8 76.7,96.6 79.1,97.9 81.4,98.7 83.8,98.8 86.1,99.5 88.4,99.9 90.8,100.0 93.1,99.7 95.5,99.6 97.8,100.7 100.1,101.1 102.5,101.5 104.8,100.6 107.2,100.8 109.5,100.8 111.8,101.2 114.2,102.1 116.5,103.3 118.9,103.1 121.2,103.1 123.5,103.7 125.9,103.3 128.2,104.1 130.5,104.3 132.9,104.7 135.2,105.0 137.6,104.4 139.9,103.9 142.2,104.8 144.6,103.9 146.9,103.9 149.3,104.6 151.6,105.2 153.9,105.8 156.3,106.2 158.6,105.4 161.0,106.1 163.3,106.2 165.6,106.1 168.0,106.1 170.3,106.5 172.7,106.2 175.0,106.3 177.3,106.0 179.7,105.4 182.0,106.3 184.4,106.4 186.7,106.5 189.0,106.2 191.4,106.2 193.7,106.5 196.0,106.9 198.4,107.0 200.7,107.1 203.1,107.9 205.4,107.3 207.7,107.1 210.1,107.6 212.4,108.5 214.8,109.4 217.1,108.7 219.4,108.7 221.8,108.8 224.1,108.2 226.5,108.0 228.8,108.8 231.1,109.0 233.5,108.7 235.8,108.8 238.2,108.2 240.5,108.1 242.8,108.9 245.2,108.7 247.5,109.9 249.8,110.4 252.2,110.0 254.5,110.3 256.9,110.1 259.2,108.7 261.5,109.4 263.9,109.6 266.2,108.7 268.6,109.0 270.9,108.8 273.2,107.6 275.6,107.9 277.9,107.0 280.3,107.2 282.6,108.0 284.9,107.6 287.3,107.7 289.6,107.1 292.0,107.2 294.3,107.1 296.6,107.8 299.0,107.9 301.3,107.8 303.6,108.1 306.0,108.5 308.3,108.8 310.7,109.1 313.0,110.4 315.3,110.2 317.7,110.3 320.0,110.6 322.4,109.9 324.7,110.2 327.0,109.8 329.4,109.6 331.7,110.3 334.1,110.0 336.4,110.4 338.7,110.3 341.1,110.4 343.4,110.7 345.8,111.3 348.1,112.3 350.4,112.8 352.8,112.4 355.1,111.5 357.5,112.2 359.8,111.0 362.1,111.2 364.5,110.8 366.8,110.9 369.1,110.7 371.5,110.3 373.8,110.5 376.2,110.8 378.5,110.8 380.8,110.5 383.2,112.0 385.5,112.5 387.9,113.5 390.2,114.4 392.5,114.0 394.9,114.7 397.2,114.5 399.6,114.4 401.9,114.4 404.2,114.4 406.6,114.7 408.9,114.0 411.3,114.3 413.6,113.3 415.9,113.5 418.3,113.0 420.6,112.9 422.9,113.8 425.3,113.9 427.6,113.9 430.0,113.8 432.3,114.1 434.6,112.9 437.0,113.3 439.3,114.1 441.7,114.8 444.0,114.5 446.3,113.4 448.7,113.5 451.0,113.1 453.4,112.2 455.7,111.6 458.0,111.9 460.4,112.2 462.7,112.2 465.1,111.6 467.4,111.7 469.7,112.4 472.1,112.5 474.4,112.5 476.7,112.6 479.1,113.6 481.4,114.2 483.8,113.6 486.1,113.5 488.4,113.3 490.8,113.6 493.1,113.9 495.5,114.2 497.8,115.1 500.1,114.9 502.5,113.7 504.8,112.8 507.2,111.8 509.5,111.7 511.8,111.9 514.2,111.9 516.5,111.0 518.9,110.4 521.2,110.5 523.5,111.0 525.9,111.2 528.2,111.4 530.5,112.2 532.9,112.2 535.2,112.8 537.6,112.3 539.9,113.4 542.2,113.4 544.6,113.1 546.9,112.1 549.3,112.3 551.6,112.3 553.9,112.4 556.3,112.8 558.6,113.2 561.0,114.0 563.3,113.4 565.6,114.4 568.0,113.8 570.3,114.9 572.7,114.8 575.0,115.4 577.3,115.4 579.7,116.0 582.0,115.4" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="582.0" cy="115.4" r="5.5" fill="#ffffff"/>
+<circle cx="582.0" cy="115.4" r="4" fill="#257de0"/>
+<text x="591.0" y="112.4" font-size="10" font-weight="600" fill="#191919">0,029</text>
+<text x="591.0" y="124.4" font-size="9" fill="#5c5c5c">200 adımlık ort.</text>
+<text x="224.1" y="83.1" font-size="9" fill="#5c5c5c" text-anchor="middle">gri: ham kayıt (her 20 adım)</text>
+<text x="54.3" y="21.8" font-size="9" fill="#5c5c5c">ilk kayıt 0,74</text>
+</svg>
+</figure>
+<ul>
+  <li><b>Eğitim kararlı ve doymuş:</b> loss ilk 200 adımda hızla düşüyor, son %40'ta 0,03 civarında düz. Her örnek bir kez görüldüğü için bu değer, görülmemiş örnekteki loss'un da tahmini.</li>
+  <li><b>Şimdiye kadar denenen tek hyperparameter learning rate:</b> 2e-4 ve 1e-4 (6.000 örnek). 2e-4 her sette 0,7–1,6 puan önde, güven aralıkları örtüşüyor. LoRA rank, learning rate ve epoch için küçük bir duyarlılık denemesi planlandı (bölüm 9).</li>
+</ul>
+</div><div class="pfoot"><span>NevAI · bitirme projesi ara değerlendirme özeti · 11 Aralık 2026</span><span>3 / 5</span></div></section>
+<section class="page"><div class="pin">
+<h2><span class="no">6</span>Validation sonuçları</h2>
+<figure>
+  <figcaption>Beş validation setinde F0.5 <span class="sub">(ERRANT-TR; yatay eksen 60–100)</span></figcaption>
+  <svg viewBox="0 0 680 223" width="100%" role="img" aria-label="Validation setlerinde F0.5 ve yüzde 95 güven aralığı">
+<circle cx="173" cy="12" r="4.5" fill="#257de0"/>
+<text x="183" y="15.5" font-size="10.5" fill="#191919">NevAI-v1 (D2-v4)</text>
+<circle cx="300.6" cy="12" r="4.5" fill="#f47230"/>
+<text x="310.6" y="15.5" font-size="10.5" fill="#191919">D2</text>
+<circle cx="342.8" cy="12" r="4.5" fill="#00b894"/>
+<text x="352.8" y="15.5" font-size="10.5" fill="#191919">D1</text>
+<text x="628" y="15.5" font-size="9.5" fill="#5c5c5c" text-anchor="end">nokta: F0.5 · çizgi: %95 güven aralığı</text>
+<line x1="168.0" y1="26" x2="168.0" y2="199" stroke="#e3e3e3" stroke-width="1"/>
+<text x="168.0" y="213" font-size="9.5" fill="#5c5c5c" text-anchor="middle">60</text>
+<line x1="283.0" y1="26" x2="283.0" y2="199" stroke="#e3e3e3" stroke-width="1"/>
+<text x="283.0" y="213" font-size="9.5" fill="#5c5c5c" text-anchor="middle">70</text>
+<line x1="398.0" y1="26" x2="398.0" y2="199" stroke="#e3e3e3" stroke-width="1"/>
+<text x="398.0" y="213" font-size="9.5" fill="#5c5c5c" text-anchor="middle">80</text>
+<line x1="513.0" y1="26" x2="513.0" y2="199" stroke="#e3e3e3" stroke-width="1"/>
+<text x="513.0" y="213" font-size="9.5" fill="#5c5c5c" text-anchor="middle">90</text>
+<line x1="628.0" y1="26" x2="628.0" y2="199" stroke="#e3e3e3" stroke-width="1"/>
+<text x="628.0" y="213" font-size="9.5" fill="#5c5c5c" text-anchor="middle">100</text>
+<text x="0" y="46.5" font-size="10.5" font-weight="600" fill="#191919">gecturk_dev_2k</text>
+<text x="0" y="59.5" font-size="9" fill="#5c5c5c">kural hataları (sentetik)</text>
+<line x1="515.3" y1="39.5" x2="546.4" y2="39.5" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="531.4" cy="39.5" r="5.5" fill="#ffffff"/>
+<circle cx="531.4" cy="39.5" r="4" fill="#257de0"/>
+<text x="553.4" y="43.0" font-size="10" font-weight="600" fill="#191919">91,6</text>
+<line x1="510.7" y1="48.5" x2="542.9" y2="48.5" stroke="#f47230" stroke-width="2" stroke-linecap="round"/>
+<circle cx="528.0" cy="48.5" r="5.5" fill="#ffffff"/>
+<circle cx="528.0" cy="48.5" r="4" fill="#f47230"/>
+<line x1="514.1" y1="57.5" x2="546.4" y2="57.5" stroke="#00b894" stroke-width="2" stroke-linecap="round"/>
+<circle cx="531.4" cy="57.5" r="5.5" fill="#ffffff"/>
+<circle cx="531.4" cy="57.5" r="4" fill="#00b894"/>
+<line x1="0" y1="65.0" x2="680" y2="65.0" stroke="#e3e3e3" stroke-width="1"/>
+<text x="0" y="79.5" font-size="10.5" font-weight="600" fill="#191919">gpt_dev</text>
+<text x="0" y="92.5" font-size="9" fill="#5c5c5c">organik yazım hataları</text>
+<line x1="469.3" y1="72.5" x2="507.2" y2="72.5" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="487.7" cy="72.5" r="5.5" fill="#ffffff"/>
+<circle cx="487.7" cy="72.5" r="4" fill="#257de0"/>
+<text x="514.2" y="76.0" font-size="10" font-weight="600" fill="#191919">87,8</text>
+<line x1="478.5" y1="81.5" x2="514.1" y2="81.5" stroke="#f47230" stroke-width="2" stroke-linecap="round"/>
+<circle cx="495.8" cy="81.5" r="5.5" fill="#ffffff"/>
+<circle cx="495.8" cy="81.5" r="4" fill="#f47230"/>
+<line x1="418.7" y1="90.5" x2="462.4" y2="90.5" stroke="#00b894" stroke-width="2" stroke-linecap="round"/>
+<circle cx="441.7" cy="90.5" r="5.5" fill="#ffffff"/>
+<circle cx="441.7" cy="90.5" r="4" fill="#00b894"/>
+<line x1="0" y1="98.0" x2="680" y2="98.0" stroke="#e3e3e3" stroke-width="1"/>
+<text x="0" y="112.5" font-size="10.5" font-weight="600" fill="#191919">oscar_dev</text>
+<text x="0" y="125.5" font-size="9" fill="#5c5c5c">gürültülü web metni</text>
+<line x1="209.4" y1="105.5" x2="268.1" y2="105.5" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="239.3" cy="105.5" r="5.5" fill="#ffffff"/>
+<circle cx="239.3" cy="105.5" r="4" fill="#257de0"/>
+<text x="275.1" y="109.0" font-size="10" font-weight="600" fill="#191919">66,2</text>
+<line x1="208.2" y1="114.5" x2="269.2" y2="114.5" stroke="#f47230" stroke-width="2" stroke-linecap="round"/>
+<circle cx="239.3" cy="114.5" r="5.5" fill="#ffffff"/>
+<circle cx="239.3" cy="114.5" r="4" fill="#f47230"/>
+<line x1="205.9" y1="123.5" x2="263.4" y2="123.5" stroke="#00b894" stroke-width="2" stroke-linecap="round"/>
+<circle cx="234.7" cy="123.5" r="5.5" fill="#ffffff"/>
+<circle cx="234.7" cy="123.5" r="4" fill="#00b894"/>
+<line x1="0" y1="131.0" x2="680" y2="131.0" stroke="#e3e3e3" stroke-width="1"/>
+<text x="0" y="145.5" font-size="10.5" font-weight="600" fill="#191919">edge_dev</text>
+<text x="0" y="158.5" font-size="9" fill="#5c5c5c">17 uç durum kategorisi</text>
+<line x1="461.2" y1="138.5" x2="525.6" y2="138.5" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="494.6" cy="138.5" r="5.5" fill="#ffffff"/>
+<circle cx="494.6" cy="138.5" r="4" fill="#257de0"/>
+<text x="532.6" y="142.0" font-size="10" font-weight="600" fill="#191919">88,4</text>
+<line x1="470.4" y1="147.5" x2="533.7" y2="147.5" stroke="#f47230" stroke-width="2" stroke-linecap="round"/>
+<circle cx="503.8" cy="147.5" r="5.5" fill="#ffffff"/>
+<circle cx="503.8" cy="147.5" r="4" fill="#f47230"/>
+<line x1="438.2" y1="156.5" x2="509.6" y2="156.5" stroke="#00b894" stroke-width="2" stroke-linecap="round"/>
+<circle cx="476.2" cy="156.5" r="5.5" fill="#ffffff"/>
+<circle cx="476.2" cy="156.5" r="4" fill="#00b894"/>
+<line x1="0" y1="164.0" x2="680" y2="164.0" stroke="#e3e3e3" stroke-width="1"/>
+<text x="0" y="178.5" font-size="10.5" font-weight="600" fill="#191919">edge_dev_v4</text>
+<text x="0" y="191.5" font-size="9" fill="#5c5c5c">9 hedefli kategori</text>
+<line x1="526.8" y1="171.5" x2="568.2" y2="171.5" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="549.8" cy="171.5" r="5.5" fill="#ffffff"/>
+<circle cx="549.8" cy="171.5" r="4" fill="#257de0"/>
+<text x="575.2" y="175.0" font-size="10" font-weight="600" fill="#191919">93,2</text>
+<line x1="423.3" y1="180.5" x2="486.6" y2="180.5" stroke="#f47230" stroke-width="2" stroke-linecap="round"/>
+<circle cx="456.6" cy="180.5" r="5.5" fill="#ffffff"/>
+<circle cx="456.6" cy="180.5" r="4" fill="#f47230"/>
+<line x1="400.3" y1="189.5" x2="462.4" y2="189.5" stroke="#00b894" stroke-width="2" stroke-linecap="round"/>
+<circle cx="432.5" cy="189.5" r="5.5" fill="#ffffff"/>
+<circle cx="432.5" cy="189.5" r="4" fill="#00b894"/>
+</svg>
+</figure>
+<table>
+  <tr><th>Set</th><th class="num">Cümle</th><th class="num">D1</th><th class="num">D2</th><th class="num">NevAI-v1</th><th class="num">%95 güven aralığı</th><th class="num">precision / recall</th></tr>
+  <tr><td><code>gecturk_dev_2k</code> · kural hataları</td><td class="num">2.000</td><td class="num">91,6</td><td class="num">91,3</td><td class="num"><b>91,6</b></td><td class="num">90,2–92,9</td><td class="num">90,8 / 94,7</td></tr>
+  <tr><td><code>gpt_dev</code> · organik yazım hataları</td><td class="num">500</td><td class="num">83,8</td><td class="num">88,5</td><td class="num"><b>87,8</b></td><td class="num">86,2–89,5</td><td class="num">88,7 / 84,4</td></tr>
+  <tr><td><code>oscar_dev</code> · gürültülü web metni</td><td class="num">500</td><td class="num">65,8</td><td class="num">66,2</td><td class="num"><b>66,2</b></td><td class="num">63,6–68,7</td><td class="num">62,8 / 84,4</td></tr>
+  <tr><td><code>edge_dev</code> · 17 uç durum kategorisi</td><td class="num">690</td><td class="num">86,8</td><td class="num">89,2</td><td class="num"><b>88,4</b></td><td class="num">85,5–91,1</td><td class="num">87,7 / 91,1</td></tr>
+  <tr><td><code>edge_dev_v4</code> · 9 hedefli kategori</td><td class="num">724</td><td class="num">83,0</td><td class="num">85,1</td><td class="num"><b>93,2</b></td><td class="num">91,2–94,8</td><td class="num">93,1 / 93,5</td></tr>
+</table>
+<p class="note"><code>oscar_dev</code>'in altın cevapları kısmen doğru: modelin eklediği noktalama ve büyük harf orada yanlış sayılıyor, precision bu yüzden düşük. <code>edge_dev_v4</code> eğitim ekleriyle aynı üreticiden çıktığı için iyimser bir ölçü.</p>
+<div class="cols">
+<div>
+<h3>Ne öğrendik</h3>
+<ul>
+  <li><b>Organik veri işe yarıyor (D1 → D2):</b> organik sette +4,7 puan, uç durumda +2,4; kural hatalarında kayıp yok.</li>
+  <li><b>Hedefli veri hedefini vuruyor, genele taşmıyor (D2 → NevAI-v1):</b> genel setlerde fark yok, hedef kategorilerde +8,1.</li>
+  <li><b>Aşırı düzeltme (over-correction) sınırda:</b> hatasız cümlede değişiklik %3,3–6,7; hedef %5'in altı.</li>
+</ul>
+</div>
+<div>
+<h3>Örnek (NevAI-v1, elle deneme)</h3>
+<table class="ex">
+  <tr><td class="w">Moğolistandadır</td><td>→ Moğolistan'dadır</td></tr>
+  <tr><td class="w">oda bizimle geldi</td><td>→ o da bizimle geldi</td></tr>
+  <tr><td class="w">Oda beni seviyorki</td><td>→ O da beni seviyor ki</td></tr>
+  <tr><td class="w">oda çok soğuktu</td><td>değişmedi (doğru)</td></tr>
+  <tr><td class="w">Bu kitap bende kalsın</td><td>değişmedi (doğru)</td></tr>
+  <tr><td class="w">Vergiye tabi olan</td><td>değişmedi (doğru)</td></tr>
+</table>
+</div>
+</div>
+
+<h2><span class="no">7</span>Hedefe ne kadar uzağız?</h2>
+<div class="box warn">
+<p><b>Kısa cevap: henüz ölçmedik, ve bu bilinçli.</b> Hedef sayılar üç test setine ait; bu setlere bakıp ayar yapılırsa sonuç iyimser çıkar. Bu yüzden her yapılandırma test setlerinde yalnızca bir kez, en sonda ölçülecek. Aşağıdaki validation skorları aynı cetvel değil; yalnızca yön gösterir.</p>
+</div>
+<table>
+  <tr><th style="width:25%">Hedef (test seti)</th><th style="width:27%">En yakın gösterge (validation)</th><th>Neden doğrudan kıyaslanamaz</th></tr>
+  <tr><td>Film yorumları: <b>84,2</b></td><td><code>gecturk_dev_2k</code>: 91,6</td><td>Aynı 25 kural, ama sentetik haber cümleleri. Yayımlanmış modeller sentetik testten film yorumlarına geçerken 14–22 puan kaybediyor (etiketleyici 98 → 84, mGPT 94 → 72).</td></tr>
+  <tr><td>OSCAR GEC test: <b>55,4</b> <span class="sub">(2. referans 62,8)</span></td><td><code>oscar_dev</code>: 66,2 <span class="sub">(süzgeçle 69,1)</span></td><td>Aynı kaynak (web metni), ama altın cevaplar farklı üretilmiş: validation'da sözlükle, testte elle.</td></tr>
+  <tr><td>Tweetler: <b>79,0</b></td><td>gösterge yok</td><td>Tweet alanından validation verisi yok.</td></tr>
+  <tr><td>Hatasız cümlede değişiklik: <b>%5'in altı</b></td><td>%3,3 · %4,3 · %6,4 · %6,7</td><td>Dört setin ikisinde hedefin altında. Beşinci set (<code>oscar_dev_clean</code>, %60,8) sayılmadı: "hatasız" cümlelerinin kendisi hatalı.</td></tr>
+</table>
+</div><div class="pfoot"><span>NevAI · bitirme projesi ara değerlendirme özeti · 11 Aralık 2026</span><span>4 / 5</span></div></section>
+<section class="page"><div class="pin">
+<h2><span class="no">8</span>Neler denendi, ne öğrenildi</h2>
+<table>
+  <tr><th style="width:19%">Deneme</th><th style="width:25%">Karşılaştırılan</th><th style="width:38%">Sonuç (validation)</th><th>Karar</th></tr>
+  <tr><td>Kural etiketi</td><td>model düzeltmeyle birlikte ihlal edilen kuralı da yazsın mı</td><td>Etiket düzeltmeye katkı yapmadı (89,7 ve 89,7); yazdığı kural %47 doğru</td><td>model yalnızca düzeltir</td></tr>
+  <tr><td>Organik veri kaynağı</td><td>OSCAR GEC ↔ GPT GEC</td><td>OSCAR hedeflerinin %42–50'sinde hata izi; GPT GEC'te %15</td><td>GPT GEC, süzülerek</td></tr>
+  <tr><td>learning rate</td><td>2e-4 ↔ 1e-4</td><td>2e-4 her sette 0,7–1,6 puan önde; aralıklar örtüşüyor</td><td>2e-4</td></tr>
+  <tr><td>Kural başına örnekleme</td><td>GECTurk'te kural başına alt 500, üst 3.500 cümle</td><td>Kural hataları 82,4 → 84,3; de/da kuralları geri geldi</td><td>kabul</td></tr>
+  <tr><td>Organik veri eklemek</td><td>D1 (sentetik) ↔ D2 (sentetik + organik)</td><td>Organik sette +4,7; uç durumda +2,4; kural hatalarında fark yok</td><td>D2</td></tr>
+  <tr><td>Hedefli veri turu</td><td>D2 ↔ D2-v4 (de/da eki, yardımcı fiil, 7 yeni kategori)</td><td>Genel setlerde fark yok; yeni kategorilerde +8,1; de/da %70,5 → %80,1</td><td>ana model (NevAI-v1)</td></tr>
+  <tr><td>Emniyet kemeri</td><td>token oranlı ↔ harf düzeyinde</td><td>Token oranlı hiçbir eşikte yararlı değil (0,40 eşiğinde organik set 88,5 → 64,1); harf düzeyinde yanlış alarm %0</td><td>harf düzeyinde (öneri)</td></tr>
+  <tr><td>Çıkarım sonrası süzgeç</td><td>uzak kelime değişimi ve geçersiz sözcük geri alınır</td><td>Üç set ortalaması 81,9 → 83,4; yeni eğitim gerekmez</td><td>öneri, karar bekliyor</td></tr>
+  <tr><td>İki adaptörün uzlaşması</td><td>D2 ve D2-v4'ün ortak düzeltmeleri</td><td>Ortalama 84,9; ama çıkarım iki kat sürüyor ve yeni kategorilerde recall 93,5 → 71,1</td><td>reddedildi</td></tr>
+  <tr><td>Uzun girdi</td><td>cümle uzunluğuna göre skor</td><td>Uzun tek cümlede düşüş yok (kısa cümle 90,2; 41+ kelime 92,5)</td><td>ek veri gerekmedi</td></tr>
+</table>
+
+<h2><span class="no">9</span>Sıradaki adımlar</h2>
+<ol>
+  <li><b>Küçük hyperparameter denemesi (şimdi).</b> 6.000 örnek; LoRA rank 8 ve 32, learning rate 3e-4, 2 epoch; validation loss eğrisiyle. Kollar ve seçim kuralı koşudan önce yazılacak.</li>
+  <li><b>Veri temizliği kararı.</b> GPT GEC çiftlerinin %4,2'sinde hedef bir kelimeyi başka bir kelimeyle değiştiriyor. Temizlik ve (deneme sonucuna göre) tek bir tam eğitim: NevAI-v2 adayı.</li>
+  <li><b>Çıkarım sonrası işlem.</b> Harf düzeyinde emniyet kemeri ve süzgeçlerin karara bağlanması (tek adaptör); iki geçişli çıkarım denemesi.</li>
+  <li><b>Test.</b> M2 scorer'ın bağlanması; D1, D2 ve NevAI'nin üç test setinde tek seferlik ölçümü; mT5 ve etiketleyiciyle kıyas.</li>
+  <li><b>Verimlilik ve boyut.</b> İki küçük modelle boyut merdiveni (yaklaşık 0,2 ve 0,75 milyar parametre), quantization kıyası (fp16, 8-bit, 4-bit), verimlilik tablosu; görülmemiş alanda iki ek ölçüm.</li>
+  <li><b>Analiz, demo, rapor.</b> Kural bazında analiz, Gradio demosu, rapor ve sunum. Plan bitişi: 10 Ocak 2027.</li>
+</ol>
+
+<h2><span class="no">10</span>Danışmanla netleştirilecekler</h2>
+<ul>
+  <li><b>Başarı ölçütleri:</b> bölüm 1'deki hedef sayılar ve "üç sette dengeli tek model" iddiası uygun mu? Film yorumlarında 84,2 geçilemezse denge ve kural bazında analiz yeterli bulgu sayılır mı?</li>
+  <li><b>Kural etiketi modelden çıktı:</b> model yalnızca düzeltiyor. İhlal edilen kuralın gösterilmesi isteniyorsa demoda modelden sonra çalışan ayrı bir adım olabilir; henüz kararlaştırılmadı.</li>
+  <li><b>Organik veri kaynağı değişti:</b> ikinci araştırma sorusundaki organik veri artık OSCAR GEC değil, süzülmüş GPT GEC.</li>
+  <li><b>Ana model seçimi:</b> önceden yazılan seçim kuralı D2'yi gösteriyordu (ortalama fark 0,13 puan, anlamlı değil). Uç durumlardaki kazanç nedeniyle D2-v4 seçildi; karar test setleri açılmadan verildi ve raporda olduğu gibi yazılacak.</li>
+  <li><b>Sınırlılıklar:</b> eğitimler tek seed ile yapıldı (güven aralıkları bootstrap ile); validation skorları, kararlar aynı setlerde verildiği için bir miktar iyimser.</li>
+</ul>
+
+<p class="foot">Kaynak: proje deposundaki raporlar (<code>docs/raporlar</code>, 02–10), kararlar (<code>docs/01_KARARLAR.md</code>) ve eğitim kayıtları. Bölüm 1'deki yayımlanmış sayılar Kara vd. (2023) ile Ersoy ve Yıldız'dan (2024). Bütün NevAI, D1 ve D2 skorları validation setlerindendir; test setlerinde yalnızca yayımlanmış mT5 modeli çalıştırıldı.</p>
+</div><div class="pfoot"><span>NevAI · bitirme projesi ara değerlendirme özeti · 11 Aralık 2026</span><span>5 / 5</span></div></section>
+</body>
+</html>

@@ -107,6 +107,134 @@ Tek Kaggle oturumunda sırayla:
 
 Tahmini süre yaklaşık 5 saat (ek kategorilerle yaklaşık 5,3 saat).
 
+## 6. Sonuçlar (2026-12-07)
+
+Bütün sayılar doğrulama setlerinden. Test setleri açılmadı.
+
+### 6.1 Koşu
+
+Kaggle çekirdeğinin 11. sürümü, tek oturum, T4.
+
+| | D2-v4 |
+| --- | --- |
+| Örnek (atılan, 512 tokenı aşan) | 73.863 (6) |
+| Adım | 4.617 |
+| Eğitim süresi | 254 dk (3,2 sn/adım) |
+| loss ilk → son | 0,743 → 0,029 |
+| En yüksek GPU belleği | 8,7 GB |
+
+Ardından D2 ve D1, hazır adaptörleriyle 512 üretim sınırında yeniden tahmin üretti; her biri yaklaşık 22 dakika sürdü. Üç modelde de bozuk ya da boş çıktı yok.
+
+- **Sınıra takılan çıktılar:** 512 sınırına yalnızca `oscar_dev`'deki tekrar döngüleri takıldı: D1'de 2, D2'de 1, D2-v4'te 1.
+- **Kesilen cümle:** 256 sınırında kesilen iki cümlelik taşıyıcı (`edge_dev-00030`) artık tam üretiliyor.
+- **Sınırın skora etkisi:** 512 sınırı skorları neredeyse hiç değiştirmedi. Değişen yalnızca şu üç skor: D2 `edge_dev` 89,0 → 89,2; D1 `oscar_dev` 65,9 → 65,8 ve `edge_dev` 86,6 → 86,8.
+
+### 6.2 Skorlar
+
+ERRANT-TR `cs`, F0.5, parantez içinde %95 güven aralığı. Üç model de 512 üretim sınırıyla ölçüldü.
+
+| Set | D1 | D2 | D2-v4 |
+| --- | --- | --- | --- |
+| `gecturk_dev_2k` | 91,6 (90,1–92,9) | 91,3 (89,8–92,6) | 91,6 (90,2–92,9) |
+| `gecturk_dev_2k_tdk` | 93,0 | 92,8 | 93,1 |
+| `gpt_dev` | 83,8 (81,8–85,6) | **88,5** (87,0–90,1) | 87,8 (86,2–89,5) |
+| `oscar_dev` | 65,8 (63,3–68,3) | 66,2 (63,5–68,8) | 66,2 (63,6–68,7) |
+| `edge_dev` | 86,8 (83,5–89,7) | 89,2 (86,3–91,8) | 88,4 (85,5–91,1) |
+| `edge_dev_v4` | 83,0 (80,2–85,6) | 85,1 (82,2–87,7) | **93,2** (91,2–94,8) |
+
+Hatasız cümlede değişiklik oranı (düşük iyi):
+
+| Set | D1 | D2 | D2-v4 |
+| --- | --- | --- | --- |
+| `gecturk_dev_2k` (1.000) | %4,4 | %4,1 | %4,3 |
+| `gpt_dev_clean` (250) | %10,4 | %5,2 | %6,4 |
+| `oscar_dev_clean` (250) | %62,4 | %59,2 | %60,8 |
+| `edge_dev` dokunulmaz (180) | %7,2 | %5,0 | %6,7 |
+| `edge_dev_v4` dokunulmaz (184) | %4,3 | %3,3 | %3,3 |
+
+### 6.3 Eşleştirilmiş bootstrap
+
+2.000 tekrar, aynı cümleler birlikte yeniden örneklendi. Fark F0.5 puanı olarak verildi.
+
+| Set | D2-v4 − D2 | D2-v4 − D1 |
+| --- | --- | --- |
+| `gecturk_dev_2k` | +0,3 (−0,6 / +1,1) | −0,1 (−1,1 / +1,0) |
+| `gpt_dev` | −0,7 (−1,5 / +0,2) | **+4,0** (+2,6 / +5,6) |
+| `oscar_dev` | +0,0 (−0,8 / +0,9) | +0,4 (−1,1 / +1,9) |
+| `edge_dev` | −0,8 (−2,8 / +1,2) | +1,6 (−0,4 / +3,7) |
+| `edge_dev_v4` | **+8,1** (+5,9 / +10,4) | **+10,2** (+7,8 / +12,9) |
+
+### 6.4 Seçim kuralının sonucu
+
+Kural bölüm 4'te. Ortalama F0.5, `gecturk_dev_2k`, `gpt_dev` ve `oscar_dev` setlerinin ortalamasıdır.
+
+- **Koşul 1, hiçbir sette D2'den anlamlı biçimde kötü olmamak: sağlandı.** Üç farkın güven aralığı da sıfırı içeriyor.
+- **Koşul 2, ortalama F0.5'in D2'ninkinden yüksek olması: sağlanmadı.** D2-v4 81,87, D2 82,00; fark −0,13.
+
+**K32'ye göre D2 ana model olarak kalıyor.** K32'ye göre sonuç ne olursa olsun D1, D2 ve D2-v4 test setlerinde birer kez ölçülecek.
+
+### 6.5 Farkın içinde ne var?
+
+Bu bölüm yalnızca yorumdur; seçim kuralını değiştirmez.
+
+**`gpt_dev`.** D2-v4, D2'ye göre 2 TP az, 16 FP ve 2 FN fazla üretiyor. 79 cümlede iki modelin çıktısı farklı. Kayıplar okunduğunda iki tür görülüyor:
+- **Altın hatası.** D2-v4'ün yeni öğrendiği doğru düzeltmeler altında yok:
+  - `Letoyu bende beğenmedim → ben de`, `Bende boşalacağımı söyleyip → Ben de`. Altın bağlaç anlamındaki `bende` biçimini koruyor. Bu, D2'nin organik eğitim hedeflerinde bulunan kirliliğin aynısı (bölüm 7.5).
+  - `Gazalinin → Gazali'nin`.
+  - `dökuman → doküman`. Altın `döküman` diyor, TDK ise `doküman` yazıyor.
+- **Gerçek hata.**
+  - Türkçe karakter geri yüklemede küçük kaymalar: `paylaşip`, `Bebeginizle`, `capta`, `Soguktan`, `kırtıtları`.
+  - Anlamı değiştiren iki seçim: `övmüyorum → övüyorum`, `Alışık olduğunuz → Alışıldığınız`.
+  - Bir gereksiz birleştirme: `bu olay da → bu olayda`.
+
+**Hatasız cümleler.** D2-v4'ün yüksek görünen bozma oranı büyük ölçüde altın ve taşıyıcı hatasından geliyor:
+- **`gpt_dev_clean`:** Yalnızca D2-v4'ün değiştirdiği 5 cümle var.
+  - 3'ü aslında doğru düzeltme: `Putin'de aynı fikirdeyse → Putin de`, `Bunun içinde … vermektedir → Bunun için de`, `Trabzondan Rizeden → Trabzon'dan Rize'den`.
+  - 1'i hata: `Aracın → Araçın`.
+  - 1'i yalnızca boşluk: `VELİLERİM ; → VELİLERİM;`.
+- **`edge_dev` dokunulmaz:** Yalnızca D2-v4'ün değiştirdiği 4 cümlenin dördü de taşıyıcıdaki gerçek bir hatayı düzeltiyor: `PKK'nin da → de`, `KURUMU'nda → KURUMUNDA`, `Tabi → Tabii`, `5'ş den → 5'ten`.
+
+**Duyarlılık.** Eğitim hedeflerini temizleyen denetim (`target_errors`) üç setin altınlarında 43 cümleyi işaretliyor: GECTurk 7, `gpt_dev` 6, `oscar_dev` 30. Bu cümleler çıkarılınca ortalama D2'de 82,70, D2-v4'te 82,74 oluyor (+0,03). Farkın yönü altın hatalarına bağlı. Yani iki model bu üç sette ayırt edilemiyor.
+
+**GECTurk kuralları (kural başına tam doğru, %).** K32'nin ilk hedefi olan de/da zayıflığı giderildi. Toplam tam doğru sayısı: D1 1.820, D2 1.800, D2-v4 1.821.
+
+| Kural | n | D1 | D2 | D2-v4 | Yalnız D2 / yalnız D2-v4 doğru |
+| --- | --- | --- | --- | --- | --- |
+| `rule_1` (bağlaç de/da) | 146 | 80,1 | 70,5 | **80,1** | 3 / 17 (p ≈ 0,003) |
+| `rule_6` (bulunma eki ayrı) | 417 | 86,3 | 82,5 | 85,1 | 9 / 20 (p ≈ 0,06) |
+| `rule_22` (birçok, hiçbir) | 51 | 94,1 | 80,4 | 88,2 | 1 / 5 |
+| `rule_17` (etmek) | 27 | 81,5 | 66,7 | 77,8 | 1 / 4 |
+| `rule_18` (olmak) | 25 | 88,0 | 88,0 | 96,0 | 0 / 2 |
+| hatasız | 1.000 | 95,6 | 95,9 | 95,7 | 6 / 4 |
+
+**`edge_dev_v4`.** Bu set eğitim verisiyle aynı üreticiden çıktığı için iyimser bir ölçüdür. Bu yüzden seçimde kullanılmadı.
+
+| Kategori | F0.5 D1 | F0.5 D2 | F0.5 D2-v4 | Tam doğru D2 → D2-v4 (60 cümle) |
+| --- | --- | --- | --- | --- |
+| `tabii` | 67,6 | 75,0 | **99,7** | 23 → 59 |
+| zamir + de/da | 87,2 | 86,7 | **95,8** | 34 → 56 |
+| konuşma dili kalıpları | 80,0 | 86,0 | **94,7** | 36 → 52 |
+| çok ekli kesme | 90,6 | 80,6 | **91,1** | 32 → 42 |
+| sosyal medya kısaltması | 85,7 | 85,7 | **93,8** | 45 → 55 |
+| klavye | 73,9 | 75,7 | 81,5 | 40 → 44 |
+| bitiştirilen kalıp | 84,6 | 91,9 | 94,6 | 49 → 55 |
+| yardımcı fiil | 88,8 | 93,2 | 96,7 | 48 → 56 |
+| gelecek zaman (konuşma dili) | 87,2 | 92,5 | 96,7 | 56 → 57 |
+
+Dokunulmaz cümlelerde bozma artmadı: iki modelde de 6/184. Bağlama bağlı eş biçim karşıtlarına (`bu oda`, `bende var`, `vergiye tabi`) iki model de dokunmadı. Ancak bu karşıtlar doğrulamada az: `tabi_es` 5, `zamir_dada_es` 6 cümle.
+
+**`edge_dev` (v3 kategorileri).** Toplam fark anlamlı değil (−0,8). Her kategoride 30 cümle var.
+- İyileşenler: klavye 73,9 → 78,8, eksik kesme 79,4 → 82,1.
+- Gerileyenler: cümle sınırı 76,1 → 69,2 (tam doğru 17 → 16), özel ad eki 93,3 → 85,4 (26 → 24).
+- Noktalama satırındaki F0.5 0 anlamsız. ERRANT-TR bu kategoride düzenleme saymıyor ve tek bir fazladan düzenleme F0.5'i 0'a indiriyor. Tam doğru sayısı iki modelde de 29/30.
+
+**Elle deneme (yerel, CPU, 12 cümle).** Kullanıcının D2'de başarısız bulduğu cümleleri D2-v4 düzeltiyor:
+- `Moğolistandadır → Moğolistan'dadır`;
+- `Oda beni seviyorki … → O da beni seviyor ki …`;
+- `oda bizimle geldi → o da bizimle geldi`.
+
+Doğru kullanımlara dokunmuyor: `oda çok soğuktu`, `Bu kitap bende kalsın`, `Vergiye tabi olan`. Bu bir örnek denemedir, skor değildir.
+
 ## 7. Ek kategoriler (K32 ek notu, 2026-12-06)
 
 D2-v4 koşmadan önce kullanıcı D2'yi yerelde elle denedi (`scripts/correct.py`). Kaçırılanlar:
