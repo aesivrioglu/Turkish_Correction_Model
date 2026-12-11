@@ -132,6 +132,27 @@ Eğitimsiz Kumru cevabın başına sık sık `Cümle:` yazar; skorlayıcı bunu 
 
 `Trainer` hangi girdinin etiket olduğunu modelin `forward` imzasından okur. PEFT modeli asıl modelin argümanlarını gizlediği için bu okunamaz; `label_names` verilmezse validation loss sessizce hiç hesaplanmaz. `train.py` bu yüzden `label_names=["labels"]` verir. İkinci tuzak: `prediction_loss_only=True` verilmezse `Trainer` her konum için sözlüğün tamamına ait çıktıları biriktirir (Qwen3'te 152 bin); bellek taşar.
 
+Üçüncü tuzak (2026-12-11): transformers 5.24'te `train_sampling_strategy="group_by_length"` doğrulama örneklerini de seed'e bağlı gruplara ayırıyor; validation loss grupların ortalamasının ortalaması olduğu için aynı model farklı seed'le biraz farklı değer veriyor (duman testinde 0,7748 ve 0,8054). Aynı seed'li koşuların eğrileri karşılaştırılabilir; farklı seed'lilerin yalnızca şekli. Ayrıntı: rapor 11, bölüm 6.
+
 ### İki kart, tek kota
 
 Kaggle'ın "GPU T4 x2" oturumunda iki kart var; `run_pilot.py` tek kartı kullanır (`CUDA_VISIBLE_DEVICES=0`), çünkü 4-bit model iki karta bölünürse eğitim bozulur. İki kartı kullanmanın yolu iki ayrı işi yan yana çalıştırmaktır (`scripts/run_parallel.py`). Kayıtlarımıza göre kota oturum süresiyle düşüyor, kart sayısıyla değil (GUNLUK 2026-12-11). İki süreç aynı dört çekirdeği ve işlemci belleğini paylaşır; model yükleme belleği aynı anda dolmasın diye ikinci kart birkaç dakika sonra başlar.
+
+### Adaptör 4-bit tabanda eğitildi, yerel çıkarım fp32
+
+`predict.py` GPU'da tabanı eğitimdeki gibi 4-bit yükler, CPU'da fp32. NevAI-v1'in adaptörü 4-bit tabanın üstünde öğrendi; yerel deneme ve demo bu yüzden eğitimde görülmeyen bir tabanla çalışır. Farkın büyüklüğü ölçülmedi (2026-12-11); nicemleme kıyası (K25) ölçecek. `training.load_in_4bit: false` tabanı fp16 yükler (düz LoRA); bu yol Kaggle'da hiç koşmadı, tepe bellek tahmini yaklaşık 11 GB (rapor 12, bölüm 3.2).
+
+2026-12-12 gözlemi: ayar kapalıyken yerel fp32 çıkarım, Kaggle'daki 4-bit çıktıyla sekiz `oscar_dev` cümlesinin beşinde aynı, üçünde farklı çıktı verdi. Cümleler modelin kararsız olduğu örneklerden seçildi; oran genellenemez. Kaggle'da fp16 tabanla çıkarım (`configs/k25_cikarim_fp16.yaml`) farkı 4.914 cümlede ölçecek.
+
+### Kopyalama eğilimi ve dolgu tokenı
+
+K35'te çıkarıma `inference.repetition_penalty` ayarı eklendi (1,0 kapalı; 1'den küçük değer kaynak cümledeki tokenları kayırır).
+
+- **Tuzak:** transformers'ın hazır `repetition_penalty` ayarı "görülen token" kümesine dolgu tokenlarını da katar. Toplu çıkarımda kısa cümleler soldan dolguyla uzatılır ve Mecellem'de dolgu tokenı ile cevabı bitiren token aynıdır (`<|endoftext|>`, kimlik 151643). Ayar 1'den küçükse dolgu alan satırlarda "cevabı bitir" kararı da kayırılır: çıktı cümlenin hangi grupla işlendiğine bağlı olur, tek cümle işleyen demoyla aynı çıkmaz.
+- **Çözüm:** `trgec.decoding.CopyBias`. Hesap hazır ayarla aynı; dolgu ve durma tokenlarına dokunulmaz. Makaledeki vLLM dolgu kullanmadığı için oradaki davranışla örtüşür. `tests/test_decoding.py` hesabın hazır ayarla aynı, sonucun dolgudan bağımsız olduğunu ve `generate`'in ayarlayıcıyı uyguladığını sınar.
+- **Yan etki:** istemde geçen noktalama tokenları da "görülmüş" sayılır; kopyalama eğilimi noktalama eklemelerini bastırmaz (yerel denemede 0,95 bir cümlenin sonuna nokta ekledi; rapor 12, bölüm 8.4).
+- Ayar 1,0 iken üretim çağrısına hiçbir şey eklenmez; önceki koşularla aynı yoldan geçer.
+
+### Unsloth sürüm kısıtı
+
+Unsloth 2026.12.7 transformers ≤ 5.18.0 istiyor; Kaggle ortamı 5.24.0'a sabit (`requirements-kaggle.txt`). Eklenmedi (rapor 12, bölüm 3.5).

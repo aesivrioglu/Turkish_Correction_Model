@@ -9,6 +9,7 @@
 | GECTurk etiketleyicisi | 2023 temel modeli | Hugging Face: GGLab/gec-tr-seq-tagger | Görev 02'de çalıştırılacak |
 | Turkish-GEC deposu | OSCAR GEC eğitim ve test verisi, mT5 modelleri, yazım sözlüğü | https://github.com/asimokby/Turkish-GEC | Hugging Face kimlikleri görev 01'de README'den alınacak |
 | #Turki$hTweets | Tweet test seti | https://github.com/atubakoksal/annotated_tweets | Görev 01'de doğrulanacak |
+| Bilge model ailesi (TÜBİTAK BİLGEM) | Aday model incelemesi | https://www.bilge.gov.tr/acik-modellerimiz/ | İncelendi (rapor 12, 2026-12-11): Bilge-1B-base yayımlanmadı; 9B base ve embedding 1B koşul onayıyla iniyor; lisans `bilge-community-1.0` |
 | TDK yazım kuralları | Kural kartları | https://www.tdk.gov.tr/kategori/icerik/yazim-kurallari/ | Görev 05'te kullanılacak |
 
 ## Makaleler
@@ -22,6 +23,13 @@
 - Türker, T., Eryiğit, G. (2026). Instruction-Following LLMs for Grammatical Error Correction. BEA 2026. https://aclanthology.org/2026.bea-1.17/
 - Er, Y. A. vd. (2026). Cetvel: A Unified Benchmark for Evaluating Language Understanding, Generation and Cultural Capacity of LLMs for Turkish. EACL 2026. https://aclanthology.org/2026.eacl-long.46 (33 açık LLM'i ince ayarsız kıyaslıyor; GEC görevi GECTurk verisiyle)
 - Dettmers, T. vd. (2023). QLoRA: Efficient Finetuning of Quantized LLMs. arXiv:2305.14314
+- Staruch, R., Graliński, F. (2026). Precision–Recall Trade-off on the Inference Level for LLMs in Grammatical Error Correction. Ön baskı. https://arxiv.org/abs/2610.41698 (2026-12-12'de baştan sona okundu; rapor 12, bölüm 8.1)
+- Keskar, N. S. vd. (2019). CTRL: A Conditional Transformer Language Model for Controllable Generation. https://arxiv.org/abs/1909.05858 (`repetition_penalty` hesabının kaynağı; `trgec.decoding`)
+- Staruch, R., Graliński, F., Dzienisiewicz, D. (2025). Adapting LLMs for Minimal-edit Grammatical Error Correction. BEA 2025. https://arxiv.org/abs/2506.13148
+- Rothe, S. vd. (2021). A Simple Recipe for Multilingual Grammatical Error Correction. ACL 2021. https://arxiv.org/abs/2106.03830 (boyut tabloları 4 ve 6, 2026-12-12'de okundu; rapor 12, bölüm 8.5)
+- Luhtaru, A. vd. (2024). To Err Is Human, but Llamas Can Learn It Too. Findings of EMNLP 2024. https://arxiv.org/abs/2403.05493
+- Biderman, D. vd. (2024). LoRA Learns Less and Forgets Less. https://arxiv.org/abs/2405.09673
+- Teknik araştırmasının tam kaynak listesi ve doğrulama düzeyi: `raporlar/12_teknik_arastirmasi.md`.
 
 ## Yayımlanmış temel sayılar
 

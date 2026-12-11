@@ -209,6 +209,10 @@ Veri, pilot7 bir gerilemeyi göstermezse donar; Kapı B o zaman kapanır.
 - **Kapsam dışı:** Kapı A'da yeniden üretilen mT5 temel modelinin ayarı (`baselines.oscar_mt5.max_new_tokens`) değişmedi.
 - **Bedel:** Doğrulama tahminleri bir sonraki Kaggle koşusunda bu ayarla yeniden üretilir. Etkilenen yalnızca sınıra takılan cümlelerdir: D1'de 3, D2'de 2.
 
+**2026-12-12 notu (K35):** `training.load_in_4bit`, `training.lora_r`, `training.lora_alpha` ve çıkarımdaki `inference.repetition_penalty` Kapı B'de donan ayarlardandı. K35 onları yalnızca oradaki denemeler için açar; veri, `max_len`, epoch ve learning rate donmuş kalır. Bir deneme K35'teki kuralı geçmezse ayar NevAI-v1'deki değerinde kalır.
+
+**2026-12-12 gece notu (K36):** Kullanıcı Kumru-2B'nin de aynı veriyle eğitilip sonuçlarına bakılmasını istedi. Bu koşu ana modeli değiştirmez; ana model Mecellem (NevAI-v1) kalır. Kumru'nun ana model olması ayrı bir kullanıcı kararı ister (K36).
+
 ### K21. B planı: eğitimsiz değerlendirme çalışması
 
 - **Karar:** Üçüncü haftanın sonunda şunlardan biri geçerliyse proje eğitimsiz bir değerlendirme çalışmasına çevrilir: (a) D2 eğitimi tek oturuma sığmıyor ve veri küçültülünce doğrulama skoru çöküyor, (b) fp16 kararsızlığı iki adayda da çözülemiyor, (c) mini eğitimli model doğrulama setinde eğitimsiz halinden iyi değil.
@@ -261,6 +265,12 @@ Tarih: 2026-11-23 (kullanıcı onayıyla).
 3. **İki geçişli çıkarım:** Modelin çıktısı bir kez daha modele verilir. Seçim amaçlıdır; doğrulamada daha iyiyse nihai yapılandırmaya girer.
 
 **2026-12-06 notu (kullanıcı kararı):** Listeye dördüncü madde olarak hedefli veri turu (D2-v4) eklendi. Kapsamı ve seçim kuralı test setleri açılmadan K32'de donduruldu.
+
+**2026-12-12 notu (K35):** Listeye altıncı ve yedinci madde eklendi: çıkarımda kopyalama eğilimi (`repetition_penalty` < 1) ve adaptör yöntemi (düz LoRA, rank 64). Kapsam ve seçim kuralı test setleri açılmadan K35'te donduruldu. Liste Kapı B'de üç maddeydi; her ek karşılaştırma doğrulama setlerine fazla uyum riskini büyütür. Koruma: önceden yazılmış kural ve test setlerinde tek ölçüm.
+
+Madde 2'nin (nicemleme kıyası) ilk kolu aynı oturumda ölçülür: NevAI-v1'in adaptörü, taban 4-bit yerine fp16 yüklenerek (`configs/k25_cikarim_fp16.yaml`). 8-bit kolu sonraya kaldı. Raporlama amaçlıdır; seçimde kullanılmaz.
+
+**2026-12-12 gece notu (K36):** Listeye sekizinci madde eklendi (kullanıcı kararı): ikinci taban model. Kumru-2B, Mecellem'in düz LoRA koşusuyla aynı veri ve ayarlarla eğitilir; yalnızca doğrulama setleri. Kapsam K36'da koşudan önce yazıldı.
 
 ### K26. Verimlilik ve genellenebilirlik ölçümleri
 
@@ -453,6 +463,8 @@ Tarih: 2026-12-11. Kullanıcı kararı ("Tam veriyle"). Test setleri bu tarihte 
   Birden çok yapılandırma geçerse ortalaması en yüksek olan seçilir. Hiçbiri geçmezse NevAI-v1 ve ayarları kalır; "mevcut ayarlar düzlükte" bulgusu raporlanır. Hatasız cümlede değişiklik oranları raporlanır, seçimde kullanılmaz.
 
   Kural sonuçlar görülmeden `scripts/compare_k34.py`'de koda döküldü (2.000 yineleme). Betik D2-v4'ü D2 ile karşılaştırınca rapor 08'deki beş farkı ve aralıklarını birebir üretiyor.
+
+  **Aşama 1 sonucu (2026-12-11, rapor 11):** iki koşu da kuralı geçmedi. Üç set ortalaması NevAI-v1'de 81,9; 1e-4'te 81,2 (fark −0,6, aralık −1,1 / −0,1), 4e-4'te 81,2 (−0,7, −1,2 / −0,1). İkisi de `oscar_dev` ve `edge_dev_v4`'te anlamlı biçimde geride. Learning rate 2e-4 kalır; aşama 2'nin "en iyi learning rate"i 2e-4 (`configs/k34_lr2e-4_ep2.yaml`, `configs/k34_lr2e-4_seed43.yaml`).
 - **Neden:**
   - Kullanıcı ayarların ölçümle kesinleşmesini istedi. Şimdiye kadar yalnızca learning rate 2e-4 ile 1e-4, 6.000 örnekte denendi (rapor 05, bölüm 12.2).
   - **Alt küme yerine tam veri:** 15 bin örnekte 1 epoch 938 adım, tam veride 4.617. Alt kümede ikinci epoch'un kazancı büyük olasılıkla eksik eğitimden gelir ve tam veriye taşınmaz. Kısa eğitim yüksek learning rate'i de kayırır. Son model zaten tam veriyle eğitileceği için toplam maliyet aşağı yukarı aynı.
@@ -467,3 +479,73 @@ Tarih: 2026-12-11. Kullanıcı kararı ("Tam veriyle"). Test setleri bu tarihte 
   - Seed tekrarı yalnızca bir ayarda; gürültü tahmini kabadır.
   - Aşamalı tasarım learning rate ile epoch'un etkileşimini yalnızca en iyi learning rate çevresinde ölçer.
   - Veri temizliği kararı ızgaradan sonra verilir. Temizlik yapılırsa kazanan ayarla bir tam koşu daha gerekir.
+
+**2026-12-12 notu (rank gerekçesi):** Yukarıdaki "rank ızgarada yok" maddesi tek kaynağa (Dettmers vd. 2023) dayanıyordu. Biderman vd. 2024 kod görevinde rank 16 ile 0,358, rank 64 ile 0,417, rank 256 ile 0,498 ölçtü; tam fine-tuning 0,497 (rapor 12, bölüm 3.3). Rank bizde hiç ölçülmedi; K35 ile ölçülecek. K34'ün ızgarası, aşama 2'si ve seçim kuralı değişmedi.
+
+**2026-12-12 gece notu (kullanıcı kararı, ön kayıttan sapma):** Kullanıcı hyperparameter denemelerini durdurdu ("gereksiz hyperparametrelerle uğraşmayalım"). Aşama 2'nin 2 epoch'lu koşusu ve aşama 3 koşmayacak; epoch sayısı ölçülmemiş kalır (1 epoch'un dayanağı: validation loss eğrisi, rapor 11). Seed 43 koşusu kalır: hyperparameter denemesi değil, gürültü ölçüsüdür ve K35'teki karşılaştırma ona dayanır. Yapılandırma dosyası (`configs/k34_lr2e-4_ep2.yaml`) depoda durur, koşmadı.
+
+### K35. Çıkarımda kopyalama eğilimi; düz LoRA ve rank 64 (ön kayıt)
+
+Tarih: 2026-12-12. Test setleri bu tarihte hiç açılmadı. Kullanıcı 2026-12-11'de QLoRA dışındaki teknikleri sordu (rapor 12); 2026-12-12'de "hangi teknikleri denemek mantıklı, kısaca söyle ve başlayalım" dedi. Paketin içeriği ve kuralları asistanın önerisidir (rapor 12, bölüm 7 ve 8). Kaggle koşusu için kullanıcı onayı ayrıca alınır; onay gelmeden hiçbir şey gönderilmez.
+
+- **Karar:** NevAI-v1'in verisi sabit kalır. İki grup deneme yapılır; hepsi yalnızca doğrulama setlerinde.
+  - **A. Çıkarımda kopyalama eğilimi (eğitim yok).** NevAI-v1'in adaptörü aynen kullanılır. Üretimde `inference.repetition_penalty` 0,99 / 0,97 / 0,95 / 0,90 denenir (`configs/k35_rp099.yaml`, `k35_rp097.yaml`, `k35_rp095.yaml`, `k35_rp090.yaml`). 1,00 hücresi NevAI-v1'in var olan çıktısıdır, yeniden üretilmez.
+    - Ne yapar: modelin her adımda tokenlara verdiği puanlardan, girdide ya da o ana kadarki çıktıda geçenler biraz yükseltilir. Model kaynak cümledeki yazımı korumaya yatkınlaşır; emin olmadığı düzeltmeyi yapmaz. Beklenen: precision artar, recall düşer.
+    - Uygulama `trgec.decoding.CopyBias`. Hesap transformers ve vLLM'deki `repetition_penalty` ile aynı; tek fark dolgu ve durma tokenlarına dokunulmaması (`03_TEKNIK_NOTLAR.md`, "Kopyalama eğilimi ve dolgu tokenı").
+    - Hız ve bellek değişmez; tek adaptör.
+  - **B. Adaptör yöntemi (oturum 2; iki kartta yan yana).** İkisi de tam veri, 1 epoch, seed 42, learning rate 2e-4; NevAI-v1'den yalnızca yazılan ayarda ayrılır (`tests/test_k35_configs.py`).
+    - Düz LoRA: taban 4-bit nicemlenmeden, fp16 yüklenir (`configs/k35_duz_lora.yaml`). Tahmin de fp16 tabanla alınır.
+    - Rank 64, alpha 128 (`configs/k35_rank64.yaml`); alpha / rank oranı 2 kalır. Eğitilen parametre yaklaşık 17,4 milyondan 69,7 milyona çıkar.
+  - Karşılaştırma K34'teki gibi ham çıktılarla yapılır: süzgeç ve emniyet kemeri yok, üretim sınırı 512, ERRANT-TR `cs`, `scripts/compare_k34.py` (2.000 yineleme).
+- **Seçim kuralı (önceden):**
+  - **B için K34'ün üç koşulu aynen.** Seed farkı K34 aşama 2'nin seed 43 koşusundan alınır. Düz LoRA ya da rank 64 kuralı geçerse NevAI-v2 adayı olur.
+  - **A için** (aynı adaptör, yalnızca çıkarım ayarı):
+    1. Üç seçim setinin (`gecturk_dev_2k`, `gpt_dev`, `oscar_dev`) ortalama F0.5'i NevAI-v1'in ham çıktısından yüksek ve farkın eşleştirilmiş bootstrap %95 aralığı sıfırın üstünde.
+    2. Beş setin hiçbirinde (`gecturk_dev_2k`, `gpt_dev`, `oscar_dev`, `edge_dev`, `edge_dev_v4`) NevAI-v1'den anlamlı biçimde kötü değil (K34, koşul 3).
+    3. Birden çok değer geçerse ortalaması en yüksek olan seçilir. İki değerin ortalaması birbirine 0,2 puandan yakınsa 1'e yakın olan (daha az müdahale eden) seçilir.
+
+    Hiçbir değer geçmezse ayar 1,00 kalır; precision ve recall eğrisi raporlanır.
+  - **A'da K34'teki 1 puan eşiği neden yok:** o eşik iki ayrı eğitimin gürültüsüne karşı konmuştu. Burada model aynı; fark aynı cümlelerde eşleştirilerek ölçülür ve ayarın bedeli yok (hız, bellek, adaptör aynı). Kalan risk, dört değer arasından doğrulama setine göre seçmek; koşul 1'deki aralık ve koşul 2 buna karşıdır.
+  - Seçilen değer NevAI-v1'in çıkarım ayarı olur; adaptör değişmez. Süzgeçle (rapor 10) birlikte etkisi ayrıca ölçülür, çünkü ikisi de aynı yönde (daha az değişiklik) çalışır.
+- **Neden:**
+  - Darboğaz precision (rapor 12, bölüm 2). Kopyalama eğilimi eğitim gerektirmeyen kaldıraç: ince ayarlı Qwen3-4B'de BEA-test'te 0,97 ile F0.5 +1,04 ve precision +2,23; Ukraynacada 0,95 ile +0,74 ve +5,70 (Staruch ve Graliński 2026, Tablo 3). Makalede ince ayarlı modellerin en iyi değeri üç ana sette 0,95–0,99 arasında; tarama o aralığı ve makalenin alt sınırını (0,90) kapsıyor.
+  - Kullanıcı düz LoRA'yı ve tam fine-tuning'i sordu. Tam fine-tuning Mecellem'de T4'e sığmıyor; ona en yakın, sığan seçenek daha yüksek rank. Rank bizde hiç ölçülmedi.
+  - Düz LoRA eğitim ile demo arasındaki taban farkını kaldırır. Adaptör 4-bit tabanda eğitildi, demo tabanı nicemlemeden yüklüyor; yerel denemede sekiz cümlenin üçünde iki çıktı farklıydı (rapor 12, bölüm 8.4; ölçüm değil).
+- **Beklenti (ölçüm değil):** A'da 0–1 puan; yerel sekiz cümlelik denemede 0,95 fazladan değişikliklerin hiçbirini geri almadı, 0,90 iki doğru düzeltmeyi kaybettirdi. B'de büyük olasılıkla anlamlı fark yok; değeri, iki soruya ölçümle cevap vermesi.
+- **Etkilenen kararlar:**
+  - K20 (Kapı B): 2026-12-12 notu. Donmuş dört ayar yalnızca bu denemeler için açılır.
+  - K25: keşif listesine altıncı ve yedinci madde (2026-12-12 notu).
+  - K34: aşama 2 değişmedi; A ile aynı oturumda koşar. Rank gerekçesi güncellendi (yukarıdaki not).
+  - K14 ve K33 (emniyet kemeri, süzgeç): değişmez.
+- **Bedel:**
+  - A ek oturum süresi istemez: K34 aşama 2'nin 2 epoch'lu koşusu bir kartı yaklaşık 8,7 saat tutar; öbür kart seed 43'ten sonra boş kalır. Dört değerin tahmini yaklaşık 1,6 saat (aşama 1'de yedi setin tahmini koşu başına 24,5–24,9 dakika sürdü).
+  - B yaklaşık 5 saatlik ayrı bir oturum.
+  - Kopyalama eğilimi recall'u düşürür; uç durumlarda kayıp riski koşul 2 ile sınırlanır.
+  - Hedef temizliği (NevAI-v2 verisi) bu kararın dışında; veri adımı tasarlanınca ayrı ön kayıtla donar.
+
+**2026-12-12 gece notu (kullanıcı kararı):**
+
+- Hyperparameter denemeleri durduruldu. B grubunun rank 64 kolu koşmayacak (`configs/k35_rank64.yaml` depoda durur). A grubu (kopyalama eğilimi taraması) ertelendi; kod ve yapılandırmalar hazır.
+- Kullanıcı düz LoRA koşusunun ayarlarını eldeki ölçümlerden asistanın belirlemesini istedi. Sonuç: hiçbir hyperparameter değişmiyor; tek fark tabanın fp16 yüklenmesi (`configs/k35_duz_lora.yaml`). Ayar ayar gerekçe: rapor 12, bölüm 9. Rank ve epoch ölçülmedi, tahmindir.
+- Oturum önerisi (yeni oturumda onaylanacak): kart 1'de düz LoRA; kart 2'de seed 43, ardından NevAI-v1 adaptörüyle fp16 tabanda çıkarım (K25 madde 2). Yaklaşık 5 saat.
+- **Düz LoRA'nın ana model olma kuralı (öneri; yeni oturumda, sonuçlar görülmeden onaylanacak):** K34'ün üç koşulunu geçerse ana model olur. Geçmez ama geride de değilse (üç set ortalaması NevAI-v1'den seed farkından fazla düşük değil ve beş setin hiçbirinde anlamlı kayıp yok) yine ana model olabilir; gerekçe demo ile aynı tabanda çalışması. Herhangi bir sette anlamlı kayıp varsa NevAI-v1 kalır.
+
+### K36. Kumru-2B'nin NevAI-v1 verisi ve düz LoRA ayarlarıyla eğitimi (ön kayıt)
+
+Tarih: 2026-12-12 gece, koşudan önce. Test setleri bu tarihte hiç açılmadı. Kullanıcı kararı: düz LoRA eğitimi Kaggle'da başlasın, iki T4 kullanılsın, "zaman kalırsa Kumru'nun 2B'lik modeline de aynı şekilde, aynı veri setimizle eğitim yapıp sonuçlarına bakalım". Kapsam ve karşılaştırma biçimi asistanın önerisidir.
+
+- **Karar:** `vngrs/Kumru-2B`, Mecellem'in düz LoRA koşusuyla (K35) aynı yapılandırmayla eğitilir: `configs/k35_duz_lora.yaml`; veri D2-v4 (73.863 örnek), 1 epoch, learning rate 2e-4, rank 16, etkin grup 16 (2 × 8), seed 42, taban fp16. Tek fark taban model (`--models vngrs/Kumru-2B`). Ayrı yapılandırma dosyası yok; iki satırın yalnızca modelde ayrıldığını `tests/test_k35_configs.py` denetler. Yalnızca doğrulama setleri.
+  - Modelden gelen, ayar olmayan iki fark. (1) İstem: Kumru pilottaki gibi kendi sohbet şablonuyla eğitilir ve cevabı `<|eot_id|>` ile bitirir; Mecellem düz istem kullanır (`model.plain_prompt`). (2) Tokenizer: Kumru'da hiçbir örnek 512 tokenı aşmıyor, toplam 6,02 milyon token; Mecellem'de 6 örnek eleniyor, toplam 9,43 milyon token (yerelde ölçüldü, 2026-12-12).
+  - Oturum (dört iş, iki kart): önce yan yana düz LoRA (Mecellem) ve Kumru-2B; boşalan kartlarda seed 43 (K34) ve NevAI-v1 adaptörüyle fp16 tabanda çıkarım (K25 madde 2).
+- **Karşılaştırma:** birincil karşılaştırma aynı oturumdaki Mecellem düz LoRA koşusuyladır: yöntem, veri ve ayarlar aynı, fark taban model. NevAI-v1 (QLoRA) ile fark da raporlanır. K34'teki gibi ham çıktılar (süzgeç ve emniyet kemeri yok), üretim sınırı 512, ERRANT-TR `cs`, `scripts/compare_k34.py`, beş set.
+- **Bu koşu ana modeli değiştirmez.** Ana model Kapı B'de ve K32'de seçildi (Mecellem, NevAI-v1). Kumru'nun ana model olması ayrı bir kullanıcı kararı ister.
+  - **Kural önerisi (onaylanmadı; sonuçlar görülmeden onaylanmalı):** Kumru ancak K34'ün üç koşulunu Mecellem'in düz LoRA koşusuna karşı sağlarsa ana model adayı olur: üç set ortalaması en az 1 puan ve seed farkından fazla yüksek; farkın aralığı sıfırın üstünde; beş setin hiçbirinde anlamlı kayıp yok. Sağlamazsa sonuç yalnızca model karşılaştırması olarak raporlanır.
+- **Neden:**
+  - Kullanıcı isteği. Pilotta iki aday öne çıkmıştı; ikisi tam veriyle hiç karşılaştırılmadı.
+  - Pilot (6.000 örnek, rapor 03 bölüm 10): `gecturk_dev_2k`'de Mecellem 88,7, Kumru 80,2; `oscar_dev`'de 79,1 ve 77,1 (aralıklar örtüşüyor). Kumru çıkarımda 2–4 kat hızlı.
+- **Çekince:** Kumru'nun pretraining ya da talimat verisinde GECTurk benzeri veri bulunmuş olabilir (rapor `03_model_adaylari.md`, bölüm 8); sınanamıyor. `gecturk_dev_2k` skoru bu notla okunur.
+- **Etkilenen kararlar:** K7 ve K20 (ana model değişmedi; 2026-12-12 gece notu). K25: keşif listesine sekizinci madde. K35: oturuma bir iş eklendi; düz LoRA'nın kuralı değişmedi.
+- **Bedel:**
+  - Tahmini 3–4 saat kart süresi; oturum yaklaşık 5 saatten yaklaşık 8 saate çıkar.
+  - Doğrulama setlerinde bir karşılaştırma daha: fazla uyum riski büyür. Koruma: koşudan önce yazılmış kapsam, test setlerinde tek ölçüm.
+  - fp16 tabanla düz LoRA eğitimi GPU'da ilk kez çalışacak; yerelde yalnızca CPU duman testiyle ve LoRA ağırlıklarının float32 kaldığı denetlenerek sınandı. Kumru'nun ağırlıkları yerelde yok; yerelde yalnızca tokenizer'ı ve eğitim biçimi denetlendi.

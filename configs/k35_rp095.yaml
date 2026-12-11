@@ -1,0 +1,7 @@
+# K35 (ön kayıt 2026-12-12): NevAI-v1'in hazır adaptörüyle yalnızca çıkarım; eğitim yok. NevAI-v1'den tek fark
+# kopyalama eğilimi (inference.repetition_penalty 0.95; NevAI-v1'de 1.0 = kapalı). run_name bilerek d2_v4 kalır:
+# run_pilot.py --adapter-from adaptörü <klasör>/d2_v4__Mecellem-Qwen3-1.7B-TR altında arar; tahminler
+# --run-suffix __rp095 ile ayrı klasöre yazılır. Yalnızca doğrulama setleri.
+inherits: d2_v4.yaml
+inference:
+  repetition_penalty: 0.95

@@ -1,0 +1,7 @@
+# K25 madde 2 (nicemleme kıyası; raporlama amaçlı, seçimde kullanılmaz): NevAI-v1'in hazır adaptörü, taban 4-bit
+# yerine fp16 yüklenir. Adaptör 4-bit tabanda eğitildi, demo ise tabanı nicemlemeden yüklüyor (03_TEKNIK_NOTLAR.md);
+# bu koşu ikisinin farkını ölçer. Eğitim yok: training.load_in_4bit burada yalnızca predict.py'nin tabanı nasıl
+# yükleyeceğini belirler. run_name d2_v4 kalır (--adapter-from); tahminler --run-suffix __fp16 ile ayrı klasöre.
+inherits: d2_v4.yaml
+training:
+  load_in_4bit: false

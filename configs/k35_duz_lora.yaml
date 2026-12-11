@@ -1,0 +1,7 @@
+# K35 (ön kayıt 2026-12-12), oturum 2: NevAI-v1 ile aynı veri ve ayarlar; tek fark taban 4-bit nicemlenmeden,
+# fp16 olarak yüklenir (QLoRA yerine düz LoRA). Tahmin de fp16 tabanla alınır. Tam veri, 1 epoch, seed 42.
+# Yalnızca doğrulama setleri.
+inherits: k34.yaml
+run_name: k35_duz_lora
+training:
+  load_in_4bit: false

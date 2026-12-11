@@ -13,6 +13,115 @@ Kayıt biçimi:
 - Sıradaki adım:
 ```
 
+## 2026-12-12 gece, görev 04 (hyperparameter denemeleri durdu; düz LoRA koşusu hazırlandı)
+
+- Yapılan:
+  - Kullanıcı kararı: "gereksiz hyperparametrelerle uğraşmayalım". İstek: düz LoRA için ayarları eldeki ölçümlerden ve veriden asistan belirlesin; NevAI-v1 bu ayarlarla düz LoRA olarak eğitilsin. Eğitim yeni bir oturumda başlayacak.
+  - Ayarlar belirlendi (rapor 12, bölüm 9): hiçbir hyperparameter değişmiyor; tek fark tabanın 4-bit yerine fp16 yüklenmesi (`configs/k35_duz_lora.yaml`, bugün yazıldı ve yerelde denendi).
+  - Kullanıcının "küçük model neden?" sorusu cevaplandı ve kanıtlarıyla rapor 12, bölüm 10'a yazıldı.
+  - Not defteri yalın oturuma göre güncellendi (üç iş): kart 1'de düz LoRA; kart 2'de seed 43; boşalan kartta NevAI-v1 adaptörüyle fp16 tabanda çıkarım.
+  - K34 ve K35'e gece notları: 2 epoch ve rank 64 koşmayacak (ön kayıttan sapma, kullanıcı kararı); kopyalama eğilimi taraması ertelendi.
+  - Kota `kaggle quota` ile okundu; komut `04_ORTAM_VE_IS_AKISI.md`'ye yazıldı.
+  - Commit yok, push yok, Kaggle yüklemesi ve koşusu yok.
+- Ölçülen:
+  - **Kota (02:02):** GPU 30 saatin 10,17'si kullanılmış, 19,83 saat kalmış; 03:00'te (Türkiye saati) 30 saate yenileniyor.
+  - **Hesap:** Kaggle aracı kullanıcının hesabına `kaggle auth login` ile bağlı; e-posta araçtan görünmüyor. Yerleşik tarayıcıda Kaggle'a giriş yapılmamış.
+  - **Hazır büyük model ile fine-tune edilmiş küçük model (Staruch ve Graliński 2026, Tablo 8–10; BEA-test F0.5):** EuroLLM-22B yalnızca talimatla 54,03; Qwen3-4B yalnızca talimatla 53,09, fine-tuning ile 68,61; Gemma2-9B 48,77 ve 74,30.
+  - **learning rate eğrisi:** üç noktadan geçen eğrinin tepesi yaklaşık 1,95e-4; 2e-4 kalır.
+  - **Testler:** 265 geçti. Yalın oturumun üç işi not defterindeki sırayla küçük modelle prova edildi: üçü de çalıştı, her biri 7/7 sette tahmin üretti.
+- Karar ya da değişiklik:
+  - K34 gece notu: aşama 2'nin 2 epoch'lu kolu ve aşama 3 koşmayacak; seed 43 kalır.
+  - K35 gece notu: rank 64 koşmayacak; A grubu ertelendi; düz LoRA NevAI-v1'in ayarlarıyla koşacak.
+  - Öneri, onaylanmadı: düz LoRA'nın ana model olma kuralı (K35 gece notu; sonuçlar görülmeden onaylanmalı).
+- Sorun ya da açık soru:
+  - **Yeni oturumda onay gerekenler:** (1) oturumun içeriği (üç iş, yaklaşık 5 saat); (2) düz LoRA'nın ana model olma kuralı; (3) commit, `main`'e push, `trgec-adaptorler` veri setine `d2_v4` adaptörünün yüklenmesi (klasör hazır: `outputs/kaggle_dataset/trgec-adaptorler/`), Kaggle koşusu.
+  - Rank ve epoch ölçülmedi; raporda tahmin olarak yazılacak.
+  - Arkadaşın Kaggle hesabı: asistana bağlanmaz; kendi hesabından kendisi çalıştırırsa olur. İstenirse onun için not defteri ve adım listesi hazırlanacak.
+  - AGÜ HPC: kullanıcı erişim alabileceğini söyledi; şimdilik Kaggle. Erişim gelirse K22 ve "ücretsiz T4" çerçevesi için karar gerekir.
+  - Öneri, karar gerekir: doğrulama setlerinde fine-tuning'siz büyük model referansı (rapor 12, bölüm 10); boyut merdiveninin modelleri ve verisi (bölüm 8.5).
+  - K33'ün tek adaptörlü hali hâlâ yazılmadı.
+- Sıradaki adım: Yeni oturumda önce `kaggle quota`, sonra yukarıdaki onaylar ve koşu. Koşu sürerken yerelde K33 taslağı ve M2 scorer. Sonuç gelince `scripts/compare_k34.py` ile düz LoRA, seed 43 ve fp16 çıkarımın NevAI-v1 ile karşılaştırması.
+
+## 2026-12-12, görev 04 (boyut sorusu, K35 ön kaydı, oturum 1 hazırlığı)
+
+- Yapılan:
+  - Kullanıcı model boyutunun etkisini, ızgarada neyin denendiğini ve sıradaki adımı sordu; "hangi teknikleri denemek mantıklı, kısaca söyle ve başlayalım" dedi.
+  - Boyut sorusu için pilot kayıtları (rapor 03) ve Rothe vd. 2021'in boyut tabloları okundu; cevap rapor 12, bölüm 8.5'te.
+  - Staruch ve Graliński 2026 baştan sona okundu (rapor 12, bölüm 8.1); tarama değerleri buna göre 0,99 / 0,97 / 0,95 / 0,90 oldu.
+  - Kod: `trgec.decoding.CopyBias`; `inference.repetition_penalty` ayarı (varsayılan 1,0 = kapalı); `predict.py`'de `--repetition-penalty`. Ayar 1,0 iken üretim çağrısı değişmiyor.
+  - Yapılandırmalar: `k35_rp099.yaml`, `k35_rp097.yaml`, `k35_rp095.yaml`, `k35_rp090.yaml` (yalnızca çıkarım), `k25_cikarim_fp16.yaml` (nicemleme kıyasının ilk kolu), `k35_duz_lora.yaml`, `k35_rank64.yaml` (oturum 2).
+  - Not defteri: oturum 1'in yedi işi; adaptör veri setinde `d2_v4` yoksa koşuyu baştan durduran denetim.
+  - K35 ön kaydı; K20, K25 ve K34'e 2026-12-12 notları.
+  - Yerel denemeler (CPU): gerçek NevAI-v1 adaptörüyle sekiz `oscar_dev` cümlesi; not defterindeki yedi işin küçük modelle provası; oturum 2'nin iki yapılandırmasının duman testi. Hepsi çalıştı.
+  - NevAI-v1 adaptörü yükleme klasörüne kopyalandı (`outputs/kaggle_dataset/trgec-adaptorler/`). Kaggle'a yüklenmedi.
+  - Commit yok, push yok, Kaggle koşusu yok. Model eğitilmedi, test setlerine dokunulmadı.
+- Ölçülen:
+  - **Izgarada denenen:** yalnızca learning rate, üç değer (1e-4, 2e-4, 4e-4); tam veri, 1 epoch, seed 42. Epoch (2) ve seed (43) kolu hazır ama koşmadı. Rank, alpha, dropout, grup boyu, warmup hiç denenmedi.
+  - **Boyut, pilot (2.000 örnek; `gecturk_dev_2k` / `oscar_dev`):** Qwen3-1.7B → Qwen3-0.6B −11,8 / −14,6 puan. Mecellem, Qwen3-1.7B'den +18,3 / +12,7. Türkçe GPT-2 (0,75B), Qwen3-1.7B'den +5,0 / +8,4.
+  - **Boyut, yayın (Rothe vd. 2021):** T5 770M → 3B BEA-test +1,9; mT5 1,2B → 3,7B Almanca +2,5, Rusça +11,9.
+  - **Tahmin süresi:** aşama 1'de yedi set koşu başına 1.470 ve 1.492 sn. Dört değerlik tarama yaklaşık 1,6 saat; ikinci kartın boş süresine sığıyor.
+  - **Kaggle'daki `trgec-adaptorler` veri seti:** yalnızca D1 ve D2 adaptörleri var; NevAI-v1 (`d2_v4`) yok.
+  - **Mecellem tokenizer'ı:** dolgu tokenı = cevabı bitiren token (`<|endoftext|>`, 151643). Hazır `repetition_penalty` bu yüzden kullanılmadı (`03_TEKNIK_NOTLAR.md`).
+  - **Yerel sekiz cümle (ölçüm değil):** 0,95 ile grup boyu 4 ve 1 aynı çıktı; 0,95 bir cümleyi değiştirdi (sona nokta); 0,90 iki doğru düzeltmeyi kaybettirdi; fazladan değişikliklerin hiçbiri geri alınmadı. Ayar kapalıyken yerel fp32 çıktı Kaggle'daki 4-bit çıktıyla beş cümlede aynı, üçünde farklı.
+  - **Testler:** 265 geçti (237 + 13 `test_decoding.py` + 15 `test_k35_configs.py`).
+- Karar ya da değişiklik: K35 (ön kayıt; içerik asistanın önerisi, kullanıcı "başlayalım" dedi, koşu onayı ayrı). K20, K25 ve K34'e tarihli notlar. A grubunun kuralında K34'teki 1 puan eşiği yok; nedeni K35'te yazılı.
+- Sorun ya da açık soru:
+  - Koşu onayı bekleniyor: commit, `main`'e push, `trgec-adaptorler` veri setinin yeni sürümü (NevAI-v1 adaptörü, yaklaşık 81 MB), Kaggle oturumu (yaklaşık 9 saat).
+  - Kullanıcı hyperparameter analizinin bittiğini düşünüyordu; aşama 2 koşmadı. Öneri: aşama 2 oturum 1'de koşsun. Kullanıcı 2 epoch'lu koşuyu atlamak isterse K34'ten sapma olarak yazılır ve oturum yaklaşık 5 saate iner.
+  - Kopyalama eğiliminden beklenti düşük: fazladan değişikliklerin çoğu noktalama ve büyük harf; ayar bunları bastırmıyor.
+  - Boyut merdiveninin modelleri ve verisi kullanıcı kararı (K32 notu). Öneri: Qwen3-0.6B, Cosmos GPT-2 ve ufakzeka-1; NevAI-v1'in verisi; oturum 2'de.
+  - Kaggle haftalık kotasında kalan süre bilinmiyor; kullanıcı denetleyecek.
+  - K33'ün tek adaptörlü hali hâlâ yazılmadı (süzgeç doğrulamada üç set ortalamasını 81,9'dan 83,4'e çıkarıyor).
+  - Kullanıcı iki T4'ün 32 GB sayılıp sayılmayacağını ve düz LoRA'ya geçişi sordu. Rapor 12, bölüm 3.3 düzeltildi: bellek DDP ile toplanmaz, model iki karta bölünürse toplanır; 8-bit Adam ile tam fine-tuning kâğıt üstünde sığıyor (denenmedi). Continued pretraining'in engeli bellek değil, metin miktarı. Düz LoRA için öneri: geçiş kararı ölçümden sonra; hyperparameter'lar aynı kalır. Kullanıcıya ilk oturumda 2 epoch yerine düz LoRA ve rank 64'ü koşturma seçeneği sunuldu; cevap bekleniyor.
+  - **Kota (2026-12-12 02:02, `kaggle quota`):** GPU 30 saatin 10,17'si kullanıldı, 19,83 saat kaldı; 03:00'te (Türkiye saati) yenileniyor. "Kalan süre bilinmiyor" maddesi kapandı; komut `04_ORTAM_VE_IS_AKISI.md`'ye yazıldı.
+  - Kullanıcı arkadaşının Kaggle hesabını asistana bağlamayı sordu. Cevap: bağlanmaz (hesap paylaşımı, Kaggle koşullarına aykırı); arkadaş kendi hesabından kendisi çalıştırırsa olur. Depo herkese açık; iki özel veri seti onunla paylaşılmalı. Arkadaş için not defteri ve adım listesi istenirse hazırlanacak.
+  - Kullanıcı AGÜ'nün HPC altyapısını kullanabileceğini söyledi; şimdilik Kaggle ile devam. Erişim gelirse K22 ve "ücretsiz T4" çerçevesi (K3) için karar gerekir.
+- Sıradaki adım: Onay gelirse oturum 1 (kart 1: 2 epoch; kart 2: seed 43, kopyalama eğilimi taraması, fp16 tabanla çıkarım). Sonra oturum 2 (düz LoRA, rank 64; karara göre boyut merdiveni), hedef temizliği ön kaydı, K33.
+
+## 2026-12-11, görev 04 (teknik araştırması, Bilge modelleri, ekip hesapları; rapor 12)
+
+- Yapılan:
+  - Kullanıcı QLoRA dışındaki teknikleri (düz LoRA, tam fine-tuning, continued pretraining), bu görevde denenmemiş teknikleri, ekip arkadaşlarının Kaggle hesaplarını ve `bilge.gov.tr` modellerini sordu.
+  - İki kaynak taraması yapıldı (düzeltme literatürü; eğitim yöntemlerinin T4'te uygunluğu). En kritik sekiz çalışmanın özeti ayrıca açılıp doğrulandı. Bilge sayfaları, lisansı ve Hugging Face kayıtları ile Kaggle kullanım koşulları okundu.
+  - Var olan çıktılardan darboğaz ölçümleri çıkarıldı. Model eğitilmedi, test setlerine dokunulmadı, kod değişmedi.
+  - Bulgular `docs/raporlar/12_teknik_arastirmasi.md`'ye yazıldı.
+- Ölçülen:
+  - **Kopyalama payı:** eğitim hedeflerindeki 884.466 kelimenin 128.347'si kaynaktan farklı (%14,5); kaybın %85,5'i kopyalama.
+  - **NevAI-v1 precision / recall:** `gecturk_dev_2k` 90,8 / 94,7; `gpt_dev` 88,7 / 84,4; `oscar_dev` 62,8 / 84,4; `edge_dev` 87,7 / 91,1; `edge_dev_v4` 93,1 / 93,5. Darboğaz precision.
+  - **Hız:** 9.431.453 token 14.935 saniyede; saatte 2,27 milyon token (tek T4). Haftalık kota iki kartla yaklaşık 136 milyon token; Mecellem'in ön eğitimi yaklaşık 225 milyar.
+  - **Tam fine-tuning belleği (hesap):** Mecellem 31,0 GB (AdamW) ve 20,6 GB (8-bit Adam), T4'e sığmaz. Qwen3-0.6B 10,7 ve 7,2 GB, sığar.
+  - **Bilge:** bugün indirilebilenler 9B base, embedding 1B ve 27B çeviri. Bilge-1B-base ve 27B-it yayımlanmadı. Lisans `bilge-community-1.0` (Apache 2.0 + ek hükümler).
+  - **Unsloth** 2026.12.7 transformers ≤ 5.18.0 istiyor; Kaggle'da 5.24.0'a sabitliyiz.
+- Karar ya da değişiklik: Yok. Rapor 12, bölüm 7'deki paket öneridir; K35 ön kaydı yazılmadı.
+- Sorun ya da açık soru:
+  - K34 aşama 2 hâlâ onay bekliyor. Yeni tekniklerin hepsi onun ölçeceği seed gürültüsüne göre yorumlanacak.
+  - Rank bizde hiç ölçülmedi. K34'teki "rank etkisiz" gerekçesi Biderman vd. 2024 ile zayıfladı.
+  - Yerel CPU çıkarımı fp32 taban kullanıyor, adaptör 4-bit tabanda eğitildi; farkın büyüklüğü ölçülmedi.
+  - Ekip hesapları yalnızca hesap sahibi kendisi çalıştırırsa kullanılabilir. `CLAUDE.md` projeyi tek kişilik tanımlıyor; ekip varsa kullanıcı onayıyla güncellenir.
+  - Kaynak taramalarının makale gövdelerinden okuduğu tablo değerleri yeniden denetlenmedi (rapor 12, "Doğrulama düzeyi").
+- Sıradaki adım: Kullanıcının seçimi. Önerilen sıra: K34 aşama 2; `repetition_penalty` taraması (yalnızca çıkarım); düz LoRA ve rank 64 oturumu; hedef temizliğiyle NevAI-v2 verisi. Onay gelirse K35 ön kaydı yazılır.
+
+## 2026-12-11, görev 04 (K34 aşama 1 sonuçları, rapor 11)
+
+- Yapılan:
+  - Kaggle çekirdeği sürüm 12 tamamlandı; çıktılar `outputs/kaggle/k34_asama1/` altına indirildi (1,1 GB; iki adaptör tam).
+    - Bitişi izleyen yerel bekçi oturum sırasında kendiliğinden durmuştu (çıkış kodu 4, çıktısız); koşuyu etkilemedi.
+  - Tahminler yedi doğrulama setinde ERRANT-TR ile skorlandı. Uç durum setlerinin kategori özeti çıkarıldı. K34 kuralı `scripts/compare_k34.py` ile çalıştırıldı. Test setlerine dokunulmadı.
+  - Bulgular `docs/raporlar/11_hyperparameter_izgarasi.md`'ye yazıldı; K34'e aşama 1 sonucu notu eklendi.
+  - Aşama 2 hazırlandı: `configs/k34_lr2e-4_ep2.yaml`, `configs/k34_lr2e-4_seed43.yaml`, yapılandırma testi, duman testleri, not defterinde `PARALLEL_RUNS`. Başlatılmadı.
+- Ölçülen:
+  - **Eğitim:** iki koşu da 4.617 adım; 3,19 ve 3,24 sn/adım (NevAI-v1 tek başına 3,24); tepe bellek 8,69 GB. Yan yana çalıştırma yavaşlatmadı.
+  - **Üç set ortalaması:** NevAI-v1 (2e-4) 81,9; 1e-4 81,2 (fark −0,6, aralık −1,1 / −0,1); 4e-4 81,2 (−0,7, −1,2 / −0,1).
+  - **Anlamlı kayıplar:** `oscar_dev` −1,2 ve −1,6; `edge_dev_v4` −2,3 ve −2,0. `gecturk_dev_2k`, `gpt_dev` ve `edge_dev`'de anlamlı fark yok.
+  - **K34 kuralı:** iki koşu da üç koşulun hiçbirini sağlamadı. 2e-4 kalır ve aşama 2'nin en iyi learning rate'i.
+  - **validation loss:** 1,50'den 400 adımda 0,09'a; yaklaşık 1.200. adımdan sonra 0,076–0,083 arasında yatay. Bitişte 0,0794 ve 0,0800. Overfitting yok, ama son üçte ikide ilerleme de yok.
+  - **Ölçüm tuzağı:** transformers 5.24 doğrulama örneklerini seed'e bağlı gruplara ayırıyor. Aynı model seed 42 ile 0,7748, seed 43 ile 0,8054 validation loss veriyor; elle ölçülünce ikisi de 0,7748. Seçimi etkilemiyor (F0.5); seed 43'ün eğrisinin yalnızca şekli yorumlanacak (rapor 11, bölüm 6).
+- Karar ya da değişiklik: Yok. K34 kuralının sonucu: NevAI-v1'in learning rate'i (2e-4) kalır.
+- Sorun ya da açık soru:
+  - Tek seed: farkın gürültüden büyük olup olmadığını aşama 2'nin seed tekrarı gösterecek.
+  - Aşama 2 yaklaşık 9 saat Kaggle oturumu ister; kullanıcı onayı bekleniyor (commit, `main`'e push, Kaggle).
+- Sıradaki adım: Onay gelirse aşama 2 (2e-4 ile 2 epoch; 2e-4 seed 43). Beklerken yerelde K33'ün tek adaptörlü hali ve M2 scorer.
+
 ## 2026-12-11, görev 04 (K34 hazırlığı: validation loss kaydı, iki kartlı çalıştırıcı)
 
 - Yapılan:
@@ -42,7 +151,11 @@ Kayıt biçimi:
     - `scripts/compare_k34.py`: üç koşul, aşama 2 için en iyi koşu, hatasız cümle oranları.
     - `trgec.bootstrap.paired_bootstrap_mean`: üç set ortalamasının eşleştirilmiş bootstrap'ı; 2 yeni test.
     - Sınama: D2-v4'ü D2 ile karşılaştırınca rapor 08'deki beş fark ve aralık birebir çıktı (ör. `edge_dev_v4` +8,1, +5,9 / +10,4). Üç set ortalaması farkı −0,1 (−0,6 / +0,4).
-- Sıradaki adım: Onay gelirse iki commit (önceki işler; K34 hazırlığı), push ve Kaggle'da aşama 1 (yaklaşık 5,5 saat). Sonra yerelde skorlama, aşama 2 yapılandırmaları.
+- Başlatıldı (kullanıcı onayı: "Evet, başlat"):
+  - İki commit: `0112ad8` (rapor 09–10, çıkarım sonrası kod, toplantı özeti) ve `764a266` (K34 hazırlığı). İkisi de `main`'e gönderildi.
+  - Kaggle çekirdeği sürüm 12, 2026-12-11 02:06'da başladı: aşama 1, iki kartta yan yana. Süre sınırı 10 saat; beklenen süre yaklaşık 5,5 saat.
+  - Bitişi yerelde 10 dakikada bir kontrol eden bir bekçi çalışıyor.
+- Sıradaki adım: Koşu bitince çıktıları indir (`outputs/kaggle/k34_asama1/`), ERRANT-TR ile skorla, `scripts/compare_k34.py` ile K34 kuralını çalıştır, rapor 11'i yaz. Aşama 2'nin yapılandırmaları kurala göre hazırlanır; Kaggle'da başlatmak için ayrıca onay istenir.
 
 ## 2026-12-11, görev 04 (ızgara: tam veri önerisi; Colab ve Lightning AI değerlendirmesi)
 

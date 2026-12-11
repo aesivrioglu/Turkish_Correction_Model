@@ -1,0 +1,8 @@
+# K35 (ön kayıt 2026-12-12), oturum 2: NevAI-v1 ile aynı veri ve ayarlar; tek fark LoRA rank 64 (NevAI-v1'de 16).
+# alpha da dört katına çıkar: alpha / rank oranı NevAI-v1'deki gibi 2 kalır, yani güncellemenin ölçeği aynıdır.
+# Eğitilen parametre yaklaşık 17,4 milyondan 69,7 milyona çıkar. Tam veri, 1 epoch, seed 42. Yalnızca doğrulama setleri.
+inherits: k34.yaml
+run_name: k35_rank64
+training:
+  lora_r: 64
+  lora_alpha: 128

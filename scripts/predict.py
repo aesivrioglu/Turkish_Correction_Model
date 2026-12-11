@@ -78,14 +78,18 @@ def load_model(model_id: str, adapter_dir: Path | None, device: str, load_in_4bi
     return tokenizer, model
 
 
-def inference_settings(config: dict[str, Any], mode: str, max_new_tokens: int | None = None, batch_size: int | None = None) -> dict[str, Any]:
-    """Çıkarım ayarları: talimat, çıktı sınırları, grup boyu ve emniyet kemeri eşiği (yapılandırmadan)."""
+def inference_settings(
+    config: dict[str, Any], mode: str, max_new_tokens: int | None = None, batch_size: int | None = None, repetition_penalty: float | None = None
+) -> dict[str, Any]:
+    """Çıkarım ayarları: talimat, çıktı sınırları, grup boyu, kopyalama eğilimi ve emniyet kemeri eşiği (yapılandırmadan)."""
     return {
         "mode": mode,
         "max_new_tokens": max_new_tokens or config["inference"]["max_new_tokens"],
         "max_new_tokens_per_source_token": config["inference"]["max_new_tokens_per_source_token"],
         "max_new_tokens_margin": config["inference"]["max_new_tokens_margin"],
         "batch_size": batch_size or config["inference"]["batch_size"],
+        # K35: 1.0 kapalı demek; 1'den küçük değer kaynak cümledeki tokenları kayırır (trgec.decoding).
+        "repetition_penalty": float(repetition_penalty if repetition_penalty is not None else config["inference"].get("repetition_penalty", 1.0)),
         "max_change_ratio": config["guard"]["max_change_ratio"],
     }
 
@@ -112,6 +116,17 @@ def predict(records: list[dict], tokenizer, model, device: str, settings: dict[s
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token_id = pad_token_id
 
+    # Kopyalama eğilimi (K35). Ayar 1 ise hiçbir şey eklenmez: üretim önceki koşularla aynı yoldan geçer.
+    # Dolgu ve durma tokenları dışarıda tutulur; nedeni trgec.decoding'in başında.
+    extra: dict[str, Any] = {}
+    penalty = settings.get("repetition_penalty", 1.0)
+    if penalty != 1.0:
+        from transformers import LogitsProcessorList
+
+        from trgec.decoding import CopyBias
+
+        extra["logits_processor"] = LogitsProcessorList([CopyBias(penalty, untouched={pad_token_id, *stop_tokens})])
+
     rows: list[dict | None] = [None] * len(records)
     start, done = time.time(), 0
     for batch in length_sorted_batches(token_counts, settings["batch_size"]):
@@ -131,6 +146,7 @@ def predict(records: list[dict], tokenizer, model, device: str, settings: dict[s
                 num_beams=1,
                 eos_token_id=sorted(stop_tokens),
                 pad_token_id=pad_token_id,
+                **extra,
             )
         new_tokens = generated[:, encoded["input_ids"].shape[1] :].tolist()
         for index, ids in zip(batch, new_tokens):
@@ -175,6 +191,7 @@ def main() -> None:
     parser.add_argument("--run-name", help="çıktı klasörünün adı (varsayılan: adaptör klasörünün adı; --mode correct ise sonuna '__correct')")
     parser.add_argument("--max-new-tokens", type=int, help="üretilecek en fazla token (varsayılan: inference.max_new_tokens)")
     parser.add_argument("--batch-size", type=int, help="varsayılan: inference.batch_size")
+    parser.add_argument("--repetition-penalty", type=float, help="kopyalama eğilimi; 1 kapalı, 1'den küçük değer kaynağı kayırır (varsayılan: inference.repetition_penalty)")
     parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda"])
     parser.add_argument("--limit", type=int, help="yalnızca ilk N cümle (deneme için; değerlendirmeye verilemez)")
     args = parser.parse_args()
@@ -187,7 +204,7 @@ def main() -> None:
     if not model_id:
         raise SystemExit("Model belli değil: --adapter ya da --model ver.")
     device = ("cuda" if torch.cuda.is_available() else "cpu") if args.device == "auto" else args.device
-    settings = inference_settings(config, args.mode, args.max_new_tokens, args.batch_size)
+    settings = inference_settings(config, args.mode, args.max_new_tokens, args.batch_size, args.repetition_penalty)
 
     if args.testset:
         name, path = args.testset, Path(config["paths"]["processed"]) / f"{args.testset}.jsonl"

@@ -1,0 +1,6 @@
+# K34 aşama 2: aşama 1'in en iyi learning rate'i (2e-4, NevAI-v1) ile 2 epoch. Öbür her şey NevAI-v1 ile aynı;
+# tek fark epoch sayısı (9.234 adım). Seed 42. Yalnızca doğrulama setleri.
+inherits: k34.yaml
+run_name: k34_lr2e-4_ep2
+training:
+  epochs: 2

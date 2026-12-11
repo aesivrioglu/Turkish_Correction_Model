@@ -54,3 +54,12 @@ def test_grid_uses_validation_sets_only():
     assert not set(config["training"]["eval_loss"]["sets"]) & set(TEST_SETS)
     assert not set(config["pilot"]["eval_sets"]) & set(TEST_SETS)
     assert config["training"]["epochs"] == 1 and config["seed"] == 42
+
+
+def test_stage2_changes_only_epochs_or_seed():
+    epochs = _diff("k34_lr2e-4_ep2.yaml")
+    assert set(epochs) == ALWAYS | {"training.epochs"}
+    assert epochs["training.epochs"] == (1, 2)
+    seed = _diff("k34_lr2e-4_seed43.yaml")
+    assert set(seed) == ALWAYS | {"seed"}
+    assert seed["seed"] == (42, 43)

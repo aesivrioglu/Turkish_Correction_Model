@@ -83,6 +83,7 @@ python scripts/correct.py --adapter outputs/adapters/pilot2__Mecellem-Qwen3-1.7B
 1. Veri seti: `outputs/kaggle_dataset/trgec-pilot-veri/` klasöründen `kaggle datasets create -p . -t` (özel; `-t` JSONL dosyalarının CSV'ye çevrilmesini önler). Klasörün içinden çalıştırılır; Windows'ta göreli yol hata veriyor.
 2. Not defteri: `outputs/kaggle_kernel/` klasöründe `calistirici.ipynb` kopyası ve `kernel-metadata.json` (özel, GPU ve internet açık, veri seti bağlı). `kaggle kernels push -p . --accelerator NvidiaTeslaT4 -t <saniye>` koşuyu başlatır; `-t` süre sınırıdır.
 3. `kaggle kernels status <kullanıcı>/trgec-pilot` ile durum, `kaggle kernels output <kullanıcı>/trgec-pilot -p <klasör>` ile çıktı ve günlük.
+4. `kaggle quota` kalan haftalık GPU saatini ve yenilenme zamanını verir (2026-12-12: 30 saatlik kota cumartesi 00:00 UTC'de, yani 03:00 Türkiye saatinde yenileniyor). Oturum planlanmadan önce buradan okunur.
 
 `kernel-metadata.json` ve `dataset-metadata.json` Kaggle kullanıcı adını içerdiği için depoya konmadı (`outputs/` altında).
 

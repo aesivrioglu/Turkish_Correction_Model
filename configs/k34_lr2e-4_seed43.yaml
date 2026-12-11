@@ -1,0 +1,5 @@
+# K34 aşama 2: aşama 1'in en iyi 1 epoch ayarı (NevAI-v1, learning rate 2e-4) seed 43 ile tekrar. Tek fark seed:
+# LoRA'nın başlangıç değerleri ve örneklerin sırası değişir. Aynı ayarın iki eğitimi arasındaki fark gürültüyü ölçer.
+inherits: k34.yaml
+run_name: k34_lr2e-4_seed43
+seed: 43
